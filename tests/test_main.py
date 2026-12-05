@@ -101,3 +101,20 @@ async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
     with pytest.raises(RuntimeError, match="database unavailable"):
         await main_module.run_application(settings)
     assert events == ["disposed"]
+
+
+
+def test_main_without_check_config_delegates_to_asyncio_run(monkeypatch):
+    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    calls = []
+
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+
+    def fake_run(coroutine):
+        calls.append(coroutine)
+        coroutine.close()
+
+    monkeypatch.setattr(main_module.asyncio, "run", fake_run)
+    main_module.main([])
+
+    assert len(calls) == 1

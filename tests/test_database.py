@@ -18,3 +18,12 @@ async def test_database_creates_parent_directory_for_sqlite_file(tmp_path):
     database = Database(f"sqlite+aiosqlite:///{nested_path}")
     assert nested_path.parent.is_dir()
     await database.dispose()
+
+
+@pytest.mark.asyncio
+async def test_in_memory_sqlite_database_skips_directory_creation():
+    from app.db.session import Database
+
+    database = Database("sqlite+aiosqlite:///:memory:")
+    await database.ping()
+    await database.dispose()

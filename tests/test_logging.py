@@ -38,3 +38,53 @@ def test_redacts_bearer_authorization_tokens():
     redacted = redact_sensitive("Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.signature")
     assert "payload.signature" not in redacted
     assert "Bearer [REDACTED]" in redacted
+
+
+
+def test_filter_redacts_exception_text_and_handles_bad_format_string():
+    record = logging.LogRecord(
+        "glassi.test",
+        logging.ERROR,
+        __file__,
+        10,
+        "token=%s",
+        (),
+        None,
+    )
+    record.exc_text = "Authorization: Bearer very-secret-token"
+    assert SecretRedactionFilter().filter(record)
+    assert record.getMessage() == "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
+    assert "very-secret-token" not in record.exc_text
+
+
+def test_json_formatter_redacts_exception_traceback():
+    try:
+        raise RuntimeError("api_key=private-provider-key")
+    except RuntimeError:
+        import sys
+
+        record = logging.LogRecord(
+            "glassi.test", logging.ERROR, __file__, 10, "request failed", (), sys.exc_info()
+        )
+
+    payload = json.loads(JsonFormatter().format(record))
+    assert payload["message"] == "request failed"
+    assert "private-provider-key" not in payload["exception"]
+
+
+def test_configure_logging_installs_json_handler(monkeypatch):
+    import app.core.logging as logging_module
+
+    root = logging.getLogger()
+    original_handlers = root.handlers[:]
+    original_level = root.level
+    try:
+        logging_module.configure_logging("DEBUG")
+        assert len(root.handlers) == 1
+        assert isinstance(root.handlers[0].formatter, JsonFormatter)
+        assert any(isinstance(item, SecretRedactionFilter) for item in root.handlers[0].filters)
+        assert root.level == logging.DEBUG
+        assert logging.getLogger("httpx").level == logging.INFO
+    finally:
+        root.handlers = original_handlers
+        root.setLevel(original_level)
