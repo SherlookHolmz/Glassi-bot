@@ -1,0 +1,33 @@
+# Architecture baseline
+
+## Runtime shape
+
+The first release is a single-owner, self-hosted installation. The bot, optional FastAPI health/API application, and their async services share one Python process and one asyncio event loop. Polling is the only implemented Telegram transport in this Phase 0 scaffold. A webhook transport must be added as a mutually exclusive runtime mode, never alongside polling for the same bot token.
+
+## Boundaries
+
+- `app/bot`: aiogram dispatcher, handlers, keyboards, and FSM adapter.
+- `app/core`: cross-cutting security, logging, and error primitives.
+- `app/db`: SQLAlchemy metadata, models, sessions, and future repositories.
+- `app/services`: future destination, message, publishing, media, and scheduling services.
+- `app/api`: optional HTTP endpoints. The default health API is loopback-only and disabled unless configured.
+- `alembic`: database schema history.
+- `scripts`: explicit operator tools; no automatic server mutation.
+
+## Persistence
+
+SQLite + aiosqlite is the baseline. WAL, foreign keys, busy timeout, conservative synchronous mode, and bounded auto-checkpoint are configured on connections. PostgreSQL is supported through `postgresql+asyncpg` for installations that need it. Migrations are explicit (`alembic upgrade head`); application startup does not create or alter schema.
+
+The FSM key hash is calculated from the complete aiogram `StorageKey` (bot, chat, user, thread, business connection, destiny, and guest marker). JSON payloads are size-limited and validated before persistence. A weakly retained per-key event-isolation lock serializes simultaneous updates for the same key inside the single process without keeping an unbounded lock dictionary; it is not a distributed lock and must be revisited before multi-process deployment.
+
+## External integrations
+
+MirzaBot and PasarGuard are separate systems, not source repositories for this product. Their adapters are out of scope for Phase 0. Mirza prize delivery remains manual until a real supported wallet API is proven. PasarGuard integration must use its documented REST API and a least-privilege key only after the installed version is verified.
+
+## Host budget
+
+Initial Docker/systemd planning budget: 512 MiB RAM, 0.5 CPU, 64 PIDs. Application defaults cap concurrent updates at 4 and each persisted FSM payload at 64 KiB. These are guardrails, not a substitute for measuring the process alongside existing services. No installer may claim ports 80/443 or change Caddy, Nginx, Apache, systemd services, or firewall rules automatically.
+
+## Product/API constraints
+
+Do not promise a full channel member list, arbitrary post view counts, definitive multi-account detection, account age, or actual Telegram message-bubble background coloring. Any later analytics must distinguish direct Bot API facts, proxy-link tracking, and estimates.

@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+import os
+import sqlite3
+import subprocess
+import sys
+
+
+def test_initial_alembic_migration_on_fresh_database(tmp_path):
+    database_path = tmp_path / "migration-test.db"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database_path}"
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    with sqlite3.connect(database_path) as connection:
+        tables = {
+            row[0]
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        assert "alembic_version" in tables
+        assert "fsm_records" in tables
+        assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"

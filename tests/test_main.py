@@ -1,0 +1,103 @@
+import json
+
+import pytest
+
+from app import main as main_module
+from app.config import Settings
+
+
+def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
+    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    monkeypatch.setattr(main_module, "get_settings", lambda: settings)
+
+    main_module.main(["--check-config"])
+
+    output = json.loads(capsys.readouterr().out)
+    assert output["status"] == "valid"
+    assert output["bot_token_configured"] is True
+    assert "local-test-token" not in json.dumps(output)
+
+
+@pytest.mark.asyncio
+async def test_missing_bot_token_fails_before_database_initialization(monkeypatch):
+    settings = Settings(_env_file=None)
+
+    def unexpected_database(*_args, **_kwargs):
+        pytest.fail("Database must not be initialized without a bot token")
+
+    monkeypatch.setattr(main_module, "Database", unexpected_database)
+    with pytest.raises(RuntimeError, match="TELEGRAM_BOT_TOKEN is missing"):
+        await main_module.run_application(settings)
+
+
+@pytest.mark.asyncio
+async def test_application_starts_and_closes_owned_resources(monkeypatch):
+    events = []
+
+    class FakeDatabase:
+        sessions = object()
+
+        def __init__(self, _url):
+            events.append("database-created")
+
+        async def ping(self):
+            events.append("database-ping")
+
+        async def dispose(self):
+            events.append("database-disposed")
+
+    class FakeStorage:
+        def __init__(self, _sessions, *, max_data_bytes):
+            events.append(("storage-created", max_data_bytes))
+
+        async def close(self):
+            events.append("storage-closed")
+
+    class FakeSession:
+        async def close(self):
+            events.append("bot-session-closed")
+
+    class FakeBot:
+        def __init__(self, *, token):
+            assert token == "local-test-token"
+            self.session = FakeSession()
+            events.append("bot-created")
+
+    class FakeDispatcher:
+        async def start_polling(self, *_args, **_kwargs):
+            events.append("polling-started")
+
+    monkeypatch.setattr(main_module, "Database", FakeDatabase)
+    monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
+    monkeypatch.setattr(main_module, "Bot", FakeBot)
+    monkeypatch.setattr(main_module, "build_dispatcher", lambda _storage: FakeDispatcher())
+    monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
+
+    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    await main_module.run_application(settings)
+
+    assert "polling-started" in events
+    assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
+
+
+@pytest.mark.asyncio
+async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
+    events = []
+
+    class FailingDatabase:
+        def __init__(self, _url):
+            pass
+
+        async def ping(self):
+            raise RuntimeError("database unavailable")
+
+        async def dispose(self):
+            events.append("disposed")
+
+    monkeypatch.setattr(main_module, "Database", FailingDatabase)
+    monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
+    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+
+    with pytest.raises(RuntimeError, match="database unavailable"):
+        await main_module.run_application(settings)
+    assert events == ["disposed"]
