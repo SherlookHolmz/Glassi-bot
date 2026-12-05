@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from aiogram.exceptions import DataNotDictLikeError
@@ -75,7 +75,7 @@ class SQLAlchemyFSMStorage(BaseStorage):
 
     async def _upsert(self, key: StorageKey, **changes: Any) -> None:
         key_hash, payload = self._key_hash(key)
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         insert_values: dict[str, Any] = {
             "key_hash": key_hash,
             "key_payload": payload,

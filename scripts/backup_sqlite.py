@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import sqlite3
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy.engine import make_url
@@ -25,7 +25,7 @@ def backup_sqlite(database_path: Path, output_dir: Path) -> Path:
         raise FileNotFoundError(f"SQLite database does not exist: {source}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     destination = output_dir / f"glassi-{timestamp}.sqlite3"
 
     created = False
@@ -33,12 +33,14 @@ def backup_sqlite(database_path: Path, output_dir: Path) -> Path:
         descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
         os.close(descriptor)
         created = True
-        with sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=30) as src:
-            with sqlite3.connect(destination, timeout=30) as dst:
-                src.backup(dst)
-                result = dst.execute("PRAGMA integrity_check").fetchone()
-                if result is None or result[0] != "ok":
-                    raise RuntimeError("Backup integrity check failed")
+        with (
+            sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=30) as src,
+            sqlite3.connect(destination, timeout=30) as dst,
+        ):
+            src.backup(dst)
+            result = dst.execute("PRAGMA integrity_check").fetchone()
+            if result is None or result[0] != "ok":
+                raise RuntimeError("Backup integrity check failed")
         if os.name == "posix":
             destination.chmod(0o600)
         return destination
