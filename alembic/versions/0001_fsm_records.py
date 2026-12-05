@@ -4,10 +4,11 @@ Revision ID: 0001_fsm_records
 Revises:
 Create Date: 2026-12-05
 """
+
 from __future__ import annotations
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "0001_fsm_records"
 down_revision = None

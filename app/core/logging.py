@@ -9,9 +9,7 @@ from typing import Any
 
 _TELEGRAM_TOKEN = re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")
 _BEARER_TOKEN = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
-_AUTHORIZATION = re.compile(
-    r"(?i)\b(authorization)(\s*[:=]\s*)(Bearer\s+)?([^\s,;]+)"
-)
+_AUTHORIZATION = re.compile(r"(?i)\b(authorization)(\s*[:=]\s*)(Bearer\s+)?([^\s,;]+)")
 _SECRET_ASSIGNMENT = re.compile(
     r"(?i)\b(token|api[_-]?key|secret|password)\b(\s*[:=]\s*)([^\s,;]+)"
 )

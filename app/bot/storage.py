@@ -55,9 +55,7 @@ class SQLAlchemyFSMStorage(BaseStorage):
 
     def _encode_data(self, data: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(data, Mapping):
-            raise DataNotDictLikeError(
-                f"FSM data must be a mapping, got {type(data).__name__}"
-            )
+            raise DataNotDictLikeError(f"FSM data must be a mapping, got {type(data).__name__}")
         try:
             encoded = json.dumps(
                 dict(data),
@@ -68,9 +66,7 @@ class SQLAlchemyFSMStorage(BaseStorage):
         except (TypeError, ValueError) as exc:
             raise ValueError("FSM data must contain JSON-serializable values only") from exc
         if len(encoded.encode("utf-8")) > self._max_data_bytes:
-            raise ValueError(
-                f"FSM data exceeds the configured {self._max_data_bytes}-byte limit"
-            )
+            raise ValueError(f"FSM data exceeds the configured {self._max_data_bytes}-byte limit")
         return json.loads(encoded)
 
     async def _upsert(self, key: StorageKey, **changes: Any) -> None:

@@ -43,9 +43,7 @@ class Settings(BaseSettings):
             raise ValueError("DATABASE_URL is not a valid SQLAlchemy URL") from exc
         allowed = {"sqlite+aiosqlite", "postgresql+asyncpg"}
         if url.drivername not in allowed:
-            raise ValueError(
-                "DATABASE_URL must use sqlite+aiosqlite or postgresql+asyncpg"
-            )
+            raise ValueError("DATABASE_URL must use sqlite+aiosqlite or postgresql+asyncpg")
         return value
 
     @model_validator(mode="after")

@@ -15,9 +15,7 @@ def build_dispatcher(storage: SQLAlchemyFSMStorage) -> Dispatcher:
     @dispatcher.message(CommandStart())
     async def start_handler(message: Message) -> None:
         await message.answer(
-            "سلام! به Glassi Bot خوش آمدی.\n"
-            "هسته اولیه فعال است؛ "
-            "پیام‌ساز در مراحل بعدی اضافه می‌شود."
+            "سلام! به Glassi Bot خوش آمدی.\nهسته اولیه فعال است؛ پیام‌ساز در مراحل بعدی اضافه می‌شود."
         )
 
     return dispatcher

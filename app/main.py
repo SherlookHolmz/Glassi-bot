@@ -100,19 +100,14 @@ async def run_application(settings: Settings) -> None:
                     logger.exception("Error while requesting Telegram polling shutdown")
                     polling_task.cancel()
 
-            background_tasks = [
-                task for task in (server_task, polling_task) if task is not None
-            ]
+            background_tasks = [task for task in (server_task, polling_task) if task is not None]
             if background_tasks:
                 results = await asyncio.gather(*background_tasks, return_exceptions=True)
                 for result in results:
                     if isinstance(result, BaseException) and not isinstance(
                         result, asyncio.CancelledError
                     ):
-                        logger.error(
-                            "Background task exited with an exception",
-                            exc_info=result,
-                        )
+                        logger.error("Background task exited with an exception: %r", result)
         finally:
             if bot is not None:
                 await bot.session.close()

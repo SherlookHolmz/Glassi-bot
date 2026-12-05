@@ -52,9 +52,9 @@ def do_run_migrations(connection: Connection) -> None:
 async def run_async_migrations() -> None:
     url = database_url()
     parsed_url = make_url(url)
-    is_file_sqlite = (
-        parsed_url.drivername == "sqlite+aiosqlite"
-        and parsed_url.database not in (None, ":memory:")
+    is_file_sqlite = parsed_url.drivername == "sqlite+aiosqlite" and parsed_url.database not in (
+        None,
+        ":memory:",
     )
     if is_file_sqlite:
         Path(parsed_url.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
@@ -66,6 +66,7 @@ async def run_async_migrations() -> None:
     )
 
     if connectable.url.drivername == "sqlite+aiosqlite":
+
         @event.listens_for(connectable.sync_engine, "connect")
         def set_sqlite_pragmas(dbapi_connection: object, _record: object) -> None:
             cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
