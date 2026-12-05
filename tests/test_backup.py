@@ -36,7 +36,6 @@ def test_backup_rejects_postgresql_url():
         sqlite_path_from_url("postgresql+asyncpg://user:pass@localhost/db")
 
 
-
 def test_backup_failure_removes_partial_output(tmp_path, monkeypatch):
     source = tmp_path / "source.db"
     source.touch()

@@ -103,7 +103,6 @@ async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
     assert events == ["disposed"]
 
 
-
 def test_main_without_check_config_delegates_to_asyncio_run(monkeypatch):
     settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
     calls = []

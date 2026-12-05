@@ -40,7 +40,6 @@ def test_redacts_bearer_authorization_tokens():
     assert "Bearer [REDACTED]" in redacted
 
 
-
 def test_filter_redacts_exception_text_and_handles_bad_format_string():
     record = logging.LogRecord(
         "glassi.test",
