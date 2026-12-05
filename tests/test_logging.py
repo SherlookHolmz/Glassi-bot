@@ -47,7 +47,7 @@ def test_filter_redacts_exception_text_and_handles_bad_format_string():
         __file__,
         10,
         "token=%s",
-        (),
+        ("one", "extra"),
         None,
     )
     record.exc_text = "Authorization: Bearer very-secret-token"
