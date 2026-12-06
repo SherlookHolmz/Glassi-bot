@@ -14,7 +14,7 @@ _SECRET_ASSIGNMENT = re.compile(
     r"""(?i)\b((?:[a-z0-9]+[_-])*(?:token|api[_-]?key|secret|password|fernet[_-]?key|private[_-]?key|access[_-]?key|refresh[_-]?token))(\s*[:=]\s*)(["']?)([^"'\s,;]+)\3"""
 )
 _URL_PASSWORD = re.compile(
-    r"(?i)\b((?:postgres(?:ql)?|mysql(?:\+\w+)?|redis|amqps?)://[^:/@\s]+:)([^@\s/]+)(@)"
+    r"(?i)\b((?:postgres(?:ql)?(?:\+\w+)?|mysql(?:\+\w+)?|redis(?:\+\w+)?|amqps?)://[^:/@\s]+:)([^@\s/]+)(@)"
 )
 _FORMATTING_ERROR = "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
 
