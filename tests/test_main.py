@@ -112,7 +112,11 @@ async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
 
     monkeypatch.setattr(main_module, "Database", FailingDatabase)
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token", owner_telegram_id=101)
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
 
     with pytest.raises(RuntimeError, match="database unavailable"):
         await main_module.run_application(settings)
@@ -120,7 +124,11 @@ async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
 
 
 def test_main_without_check_config_delegates_to_asyncio_run(monkeypatch):
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token", owner_telegram_id=101)
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     calls = []
 
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
@@ -258,7 +266,11 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
     monkeypatch.setattr(main_module, "ensure_owner_account", _noop_async)
 
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token", owner_telegram_id=101)
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     with pytest.raises(RuntimeError, match="simulated close failure"):
         await main_module.run_application(settings)
 
