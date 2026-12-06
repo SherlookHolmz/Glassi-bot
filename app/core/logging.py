@@ -11,13 +11,10 @@ _TELEGRAM_TOKEN = re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")
 _BEARER_TOKEN = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
 _AUTHORIZATION = re.compile(r"(?i)\b(authorization)(\s*[:=]\s*)(Bearer\s+)?([^\s,;]+)")
 _SECRET_ASSIGNMENT = re.compile(
-    r"(?i)\b((?:[a-z0-9]+[_-])*(?:token|api[_-]?key|secret|password|"
-    r"fernet[_-]?key|private[_-]?key|access[_-]?key|refresh[_-]?token))"
-    r"(\s*[:=]\s*)(['\"]?)([^'\"\s,;]+)\3"
+    r"""(?i)\b((?:[a-z0-9]+[_-])*(?:token|api[_-]?key|secret|password|fernet[_-]?key|private[_-]?key|access[_-]?key|refresh[_-]?token))(\s*[:=]\s*)(["']?)([^"'\s,;]+)\3"""
 )
 _URL_PASSWORD = re.compile(
-    r"(?i)\b((?:postgres(?:ql)?|mysql(?:\+\w+)?|redis|amqps?)://[^:/@\s]+:)"
-    r"([^@\s/]+)(@)"
+    r"(?i)\b((?:postgres(?:ql)?|mysql(?:\+\w+)?|redis|amqps?)://[^:/@\s]+:)([^@\s/]+)(@)"
 )
 _FORMATTING_ERROR = "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
 
