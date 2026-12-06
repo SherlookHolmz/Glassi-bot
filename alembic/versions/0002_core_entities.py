@@ -69,7 +69,7 @@ def upgrade() -> None:
         sa.Column("title", sa.String(length=255), nullable=False),
         sa.Column("username", sa.String(length=64), nullable=True),
         sa.Column("is_forum", sa.Boolean(), server_default=sa.text("false"), nullable=False),
-        sa.Column("is_active", sa.Boolean(), server_default=sa.text("1"), nullable=False),
+        sa.Column("is_active", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         sa.Column("added_by_user_id", sa.Integer(), nullable=False),
         sa.Column(
             "created_at",

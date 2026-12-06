@@ -28,7 +28,7 @@ pip install -e ".[dev,web]"
 Copy-Item .env.example .env
 ```
 
-Set `TELEGRAM_BOT_TOKEN` in `.env` using a token obtained from BotFather, and set `OWNER_TELEGRAM_ID` to your numeric Telegram user ID. Do not send the bot token in chat or commit either value. The owner account is bootstrapped on first start; all other users are denied until the owner adds them. Then run:
+Set `TELEGRAM_BOT_TOKEN` in `.env` using a token obtained from BotFather, and set `OWNER_TELEGRAM_ID` to your numeric Telegram user ID. Do not send the bot token in chat or commit either value. The owner account is bootstrapped on first start; all other users are denied until the owner adds them. Use `/admins`, `/admin_add USER_ID` and `/admin_remove USER_ID` for access management. Use `/destinations` and `/add_destination` to manage verified destinations. Then run:
 
 ```powershell
 python -m app --check-config

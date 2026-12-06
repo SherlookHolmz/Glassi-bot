@@ -35,7 +35,6 @@ def test_initial_alembic_migrations_on_fresh_database(tmp_path):
         assert stat.S_IMODE(database_path.stat().st_mode) == 0o600
 
 
-
 def test_boolean_server_defaults_compile_for_postgresql():
     user_sql = str(CreateTable(UserAccount.__table__).compile(dialect=postgresql.dialect()))
     destination_sql = str(CreateTable(Destination.__table__).compile(dialect=postgresql.dialect()))

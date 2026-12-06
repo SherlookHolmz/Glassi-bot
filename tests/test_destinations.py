@@ -1,8 +1,8 @@
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy.exc import IntegrityError
 from aiogram.enums import ChatMemberStatus, ChatType
+from sqlalchemy.exc import IntegrityError
 
 from app.services.destinations import DestinationError, DestinationService
 from app.services.users import UserService
