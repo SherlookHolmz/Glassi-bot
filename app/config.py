@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
+from cryptography.fernet import Fernet
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
@@ -59,6 +60,10 @@ class Settings(BaseSettings):
                 raise ValueError("TELEGRAM_BOT_TOKEN is required in production")
             if not key:
                 raise ValueError("FERNET_KEY is required in production")
+            try:
+                Fernet(key.encode("ascii"))
+            except (TypeError, ValueError, UnicodeEncodeError) as exc:
+                raise ValueError("FERNET_KEY must be a valid URL-safe Fernet key") from exc
         return self
 
     @property

@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -21,7 +22,7 @@ def test_backup_uses_sqlite_snapshot_and_checks_integrity(tmp_path):
     engine.dispose()
 
     result = backup_sqlite(source, tmp_path / "backups")
-    with sqlite3.connect(result) as connection:
+    with closing(sqlite3.connect(result)) as connection:
         assert connection.execute("SELECT value FROM sample").fetchone()[0] == "preserved"
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
 
@@ -47,11 +48,11 @@ def test_backup_failure_removes_partial_output(tmp_path, monkeypatch):
             return ("database disk image is malformed",)
 
     class FakeConnection:
-        def __enter__(self):
-            return self
+        def __init__(self):
+            self.closed = False
 
-        def __exit__(self, *_args):
-            return False
+        def close(self):
+            self.closed = True
 
         def backup(self, _destination):
             return None
@@ -59,9 +60,13 @@ def test_backup_failure_removes_partial_output(tmp_path, monkeypatch):
         def execute(self, _statement):
             return FakeCursor()
 
+        def commit(self):
+            return None
+
     def fake_connect(*_args, **_kwargs):
-        calls.append(True)
-        return FakeConnection()
+        connection = FakeConnection()
+        calls.append(connection)
+        return connection
 
     monkeypatch.setattr(backup_module.sqlite3, "connect", fake_connect)
 
@@ -69,4 +74,5 @@ def test_backup_failure_removes_partial_output(tmp_path, monkeypatch):
         backup_sqlite(source, output_dir)
 
     assert len(calls) == 2
+    assert all(connection.closed for connection in calls)
     assert list(output_dir.iterdir()) == []

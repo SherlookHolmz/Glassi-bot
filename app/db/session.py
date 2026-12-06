@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from sqlalchemy import event, text
@@ -18,16 +19,23 @@ class Database:
     def __init__(self, database_url: str, *, echo: bool = False) -> None:
         url = make_url(database_url)
         connect_args: dict[str, object] = {}
+        engine_options: dict[str, object] = {
+            "echo": echo,
+            "pool_pre_ping": True,
+        }
+
         if url.drivername == "sqlite+aiosqlite":
             connect_args["timeout"] = 30
-            self._prepare_sqlite_directory(url.database)
+            read_only = url.query.get("mode") == "ro"
+            self._prepare_sqlite_directory(url.database, read_only=read_only)
+            if url.database not in (None, ":memory:") and not url.database.startswith("file:"):
+                engine_options.update(pool_size=1, max_overflow=0)
+        else:
+            # Keep connection/thread pressure bounded on small single-core hosts.
+            engine_options.update(pool_size=2, max_overflow=0)
 
-        self.engine: AsyncEngine = create_async_engine(
-            url,
-            echo=echo,
-            pool_pre_ping=True,
-            connect_args=connect_args,
-        )
+        engine_options["connect_args"] = connect_args
+        self.engine: AsyncEngine = create_async_engine(url, **engine_options)
         if url.drivername == "sqlite+aiosqlite":
             self._install_sqlite_pragmas()
 
@@ -39,11 +47,32 @@ class Database:
         )
 
     @staticmethod
-    def _prepare_sqlite_directory(database: str | None) -> None:
-        if not database or database == ":memory:":
+    def _prepare_sqlite_directory(
+        database: str | None,
+        *,
+        read_only: bool = False,
+    ) -> None:
+        if (
+            not database
+            or database == ":memory:"
+            or database.startswith("file:")
+            or read_only
+        ):
             return
+
         path = Path(database).expanduser()
-        path.parent.mkdir(parents=True, exist_ok=True)
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            descriptor = os.open(
+                path,
+                os.O_CREAT | os.O_EXCL | os.O_RDWR,
+                0o600,
+            )
+        except FileExistsError:
+            # Never chmod or replace an existing database implicitly.
+            return
+        else:
+            os.close(descriptor)
 
     def _install_sqlite_pragmas(self) -> None:
         @event.listens_for(self.engine.sync_engine, "connect")

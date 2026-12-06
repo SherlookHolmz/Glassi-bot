@@ -12,6 +12,24 @@ def test_redacts_telegram_token_and_key_assignments():
     assert "[REDACTED]" in redacted
 
 
+def test_redacts_environment_secret_names_and_database_url_passwords():
+    message = (
+        "TELEGRAM_BOT_TOKEN=123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef "
+        'FERNET_KEY="a-secret-fernet-key" '
+        "DATABASE_URL=postgresql+asyncpg://glassi:db-password@db.internal:5432/glassi"
+    )
+    redacted = redact_sensitive(message)
+    for secret in (
+        "123456:",
+        "a-secret-fernet-key",
+        "db-password",
+    ):
+        assert secret not in redacted
+    assert "TELEGRAM_BOT_TOKEN=[REDACTED]" in redacted
+    assert 'FERNET_KEY="[REDACTED]"' in redacted
+    assert "glassi:[REDACTED]@db.internal" in redacted
+
+
 def test_json_formatter_emits_valid_structured_record():
     record = logging.LogRecord("glassi.test", logging.INFO, __file__, 10, "hello", (), None)
     payload = json.loads(JsonFormatter().format(record))
@@ -54,6 +72,21 @@ def test_filter_redacts_exception_text_and_handles_bad_format_string():
     assert SecretRedactionFilter().filter(record)
     assert record.getMessage() == "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
     assert "very-secret-token" not in record.exc_text
+
+
+def test_json_formatter_handles_bad_format_arguments_without_leaking_them():
+    record = logging.LogRecord(
+        "glassi.test",
+        logging.ERROR,
+        __file__,
+        10,
+        "token=%s",
+        ("safe", "unexpected"),
+        None,
+    )
+    payload = json.loads(JsonFormatter().format(record))
+    assert payload["message"] == "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
+    assert "unexpected" not in json.dumps(payload)
 
 
 def test_json_formatter_redacts_exception_traceback():

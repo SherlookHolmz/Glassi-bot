@@ -4,6 +4,7 @@ import os
 import sqlite3
 import subprocess
 import sys
+from contextlib import closing
 
 
 def test_initial_alembic_migration_on_fresh_database(tmp_path):
@@ -17,7 +18,7 @@ def test_initial_alembic_migration_on_fresh_database(tmp_path):
         capture_output=True,
         text=True,
     )
-    with sqlite3.connect(database_path) as connection:
+    with closing(sqlite3.connect(database_path)) as connection:
         tables = {
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")

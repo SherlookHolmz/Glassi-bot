@@ -22,7 +22,14 @@ target_metadata = Base.metadata
 
 
 def database_url() -> str:
-    return os.getenv("DATABASE_URL", config.get_main_option("sqlalchemy.url"))
+    # Alembic does not load Pydantic's .env configuration automatically.
+    # Match application precedence: process environment, then project .env,
+    # then the explicit alembic.ini fallback.
+    if os.getenv("DATABASE_URL") or Path(".env").is_file():
+        from app.config import Settings
+
+        return Settings().database_url
+    return config.get_main_option("sqlalchemy.url")
 
 
 def run_migrations_offline() -> None:
@@ -56,8 +63,9 @@ async def run_async_migrations() -> None:
         None,
         ":memory:",
     )
-    if is_file_sqlite:
-        Path(parsed_url.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
+    if is_file_sqlite and not parsed_url.database.startswith("file:"):
+        database_path = Path(parsed_url.database).expanduser()
+        database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     connectable = async_engine_from_config(
         config.get_section(config.config_ini_section, {}),

@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
+from app.core.security import FernetCipher
 
 
 def test_defaults_are_lightweight_and_bot_only():
@@ -21,3 +22,23 @@ def test_rejects_unsupported_sync_database_driver():
 def test_production_requires_runtime_secrets():
     with pytest.raises(ValidationError):
         Settings(_env_file=None, app_env="production")
+
+
+def test_production_rejects_malformed_fernet_key():
+    with pytest.raises(ValidationError, match="valid URL-safe Fernet key"):
+        Settings(
+            _env_file=None,
+            app_env="production",
+            telegram_bot_token="local-test-token",
+            fernet_key="not-a-fernet-key",
+        )
+
+
+def test_production_accepts_a_valid_fernet_key():
+    settings = Settings(
+        _env_file=None,
+        app_env="production",
+        telegram_bot_token="local-test-token",
+        fernet_key=FernetCipher.generate_key(),
+    )
+    assert settings.has_bot_token is True

@@ -64,7 +64,9 @@ async def run_application(settings: Settings) -> None:
                 polling_timeout=settings.polling_timeout,
                 tasks_concurrency_limit=settings.max_concurrent_updates,
                 tasks_shutdown_timeout=settings.shutdown_timeout_seconds,
-                handle_signals=True,
+                # Uvicorn owns process signals when its server is enabled; avoid
+                # registering a second competing SIGINT/SIGTERM handler in aiogram.
+                handle_signals=server_task is None,
                 close_bot_session=False,
             ),
             name="glassi-telegram-polling",

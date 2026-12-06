@@ -64,8 +64,8 @@ async def test_application_starts_and_closes_owned_resources(monkeypatch):
             events.append("bot-created")
 
     class FakeDispatcher:
-        async def start_polling(self, *_args, **_kwargs):
-            events.append("polling-started")
+        async def start_polling(self, *_args, **kwargs):
+            events.append(("polling-started", kwargs["handle_signals"]))
 
     monkeypatch.setattr(main_module, "Database", FakeDatabase)
     monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
@@ -117,3 +117,82 @@ def test_main_without_check_config_delegates_to_asyncio_run(monkeypatch):
     main_module.main([])
 
     assert len(calls) == 1
+
+
+
+@pytest.mark.asyncio
+async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatch):
+    events = []
+
+    class FakeDatabase:
+        sessions = object()
+
+        def __init__(self, _url):
+            events.append("database-created")
+
+        async def ping(self):
+            events.append("database-ping")
+
+        async def dispose(self):
+            events.append("database-disposed")
+
+    class FakeStorage:
+        def __init__(self, _sessions, *, max_data_bytes):
+            events.append(("storage-created", max_data_bytes))
+
+        async def close(self):
+            events.append("storage-closed")
+
+    class FakeSession:
+        async def close(self):
+            events.append("bot-session-closed")
+
+    class FakeBot:
+        def __init__(self, *, token):
+            assert token == "local-test-token"
+            self.session = FakeSession()
+
+    class FakeDispatcher:
+        def __init__(self):
+            self.stop_event = asyncio.Event()
+
+        async def start_polling(self, *_args, **kwargs):
+            events.append(("handle_signals", kwargs["handle_signals"]))
+            await self.stop_event.wait()
+
+        async def stop_polling(self):
+            self.stop_event.set()
+
+    class FakeUvicornConfig:
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+    class FakeUvicornServer:
+        def __init__(self, _config):
+            self.should_exit = False
+
+        async def serve(self):
+            events.append("web-server-started")
+
+    class FakeUvicorn:
+        Config = FakeUvicornConfig
+        Server = FakeUvicornServer
+
+    dispatcher = FakeDispatcher()
+    monkeypatch.setitem(sys.modules, "uvicorn", FakeUvicorn)
+    monkeypatch.setattr(main_module, "Database", FakeDatabase)
+    monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
+    monkeypatch.setattr(main_module, "Bot", FakeBot)
+    monkeypatch.setattr(main_module, "build_dispatcher", lambda _storage: dispatcher)
+    monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
+
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        web_enabled=True,
+    )
+    await main_module.run_application(settings)
+
+    assert "web-server-started" in events
+    assert ("handle_signals", False) in events
+    assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]

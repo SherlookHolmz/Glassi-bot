@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import os
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -33,14 +34,15 @@ def backup_sqlite(database_path: Path, output_dir: Path) -> Path:
         descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
         os.close(descriptor)
         created = True
-        with (
-            sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=30) as src,
-            sqlite3.connect(destination, timeout=30) as dst,
-        ):
-            src.backup(dst)
-            result = dst.execute("PRAGMA integrity_check").fetchone()
-            if result is None or result[0] != "ok":
-                raise RuntimeError("Backup integrity check failed")
+        with closing(
+            sqlite3.connect(f"{source.as_uri()}?mode=ro", uri=True, timeout=30)
+        ) as src:
+            with closing(sqlite3.connect(destination, timeout=30)) as dst:
+                src.backup(dst)
+                dst.commit()
+                result = dst.execute("PRAGMA integrity_check").fetchone()
+                if result is None or result[0] != "ok":
+                    raise RuntimeError("Backup integrity check failed")
         if os.name == "posix":
             destination.chmod(0o600)
         return destination
