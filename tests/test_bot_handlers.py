@@ -183,16 +183,8 @@ async def test_home_callback_edits_existing_menu_message():
 def test_main_menu_hides_admin_management_from_admins():
     owner_menu = start.main_menu(OWNER)
     admin_menu = start.main_menu(ADMIN)
-    owner_callbacks = {
-        button.callback_data
-        for row in owner_menu.inline_keyboard
-        for button in row
-    }
-    admin_callbacks = {
-        button.callback_data
-        for row in admin_menu.inline_keyboard
-        for button in row
-    }
+    owner_callbacks = {button.callback_data for row in owner_menu.inline_keyboard for button in row}
+    admin_callbacks = {button.callback_data for row in admin_menu.inline_keyboard for button in row}
     assert "menu:admins" in owner_callbacks
     assert "menu:admins" not in admin_callbacks
 
