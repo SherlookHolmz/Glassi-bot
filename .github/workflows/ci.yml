@@ -46,5 +46,8 @@ jobs:
       - name: Check formatting
         run: ruff format --check .
 
+      - name: Audit installed Python dependencies
+        run: pip-audit --progress-spinner off
+
       - name: Test
         run: pytest --cov -W error::ResourceWarning

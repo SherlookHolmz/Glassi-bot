@@ -33,7 +33,8 @@ The application deliberately does not run migrations at startup. This prevents a
 ```bash
 ruff check .
 ruff format --check .
-pytest --cov
+pip-audit
+pytest --cov -W error::ResourceWarning
 ```
 
 Before opening a pull request, inspect the diff, run checks locally, and confirm no `.env`, token, database, or backup file is included.

@@ -56,7 +56,8 @@ python -m app
 ```bash
 ruff check .
 ruff format --check .
-pytest --cov
+pip-audit
+pytest --cov -W error::ResourceWarning
 ```
 
 The CI workflow runs these checks and verifies that the Alembic migration can be applied to a fresh SQLite database.
