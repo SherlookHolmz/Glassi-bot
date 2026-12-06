@@ -7,17 +7,17 @@ import sys
 from datetime import UTC, datetime
 from typing import Any
 
-_TELEGRAM_TOKEN = re.compile(r"\\b\\d{6,}:[A-Za-z0-9_-]{20,}\\b")
-_BEARER_TOKEN = re.compile(r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/-]+=*")
-_AUTHORIZATION = re.compile(r"(?i)\\b(authorization)(\\s*[:=]\\s*)(Bearer\\s+)?([^\\s,;]+)")
+_TELEGRAM_TOKEN = re.compile(r"\b\d{6,}:[A-Za-z0-9_-]{20,}\b")
+_BEARER_TOKEN = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
+_AUTHORIZATION = re.compile(r"(?i)\b(authorization)(\s*[:=]\s*)(Bearer\s+)?([^\s,;]+)")
 _SECRET_ASSIGNMENT = re.compile(
-    r"(?i)\\b((?:[a-z0-9]+[_-])*(?:token|api[_-]?key|secret|password|"
+    r"(?i)\b((?:[a-z0-9]+[_-])*(?:token|api[_-]?key|secret|password|"
     r"fernet[_-]?key|private[_-]?key|access[_-]?key|refresh[_-]?token))"
-    r"(\\s*[:=]\\s*)(['\\"]?)([^'\\\"\\s,;]+)\\3"
+    r"(\s*[:=]\s*)(['\"]?)([^'\"\s,;]+)\3"
 )
 _URL_PASSWORD = re.compile(
-    r"(?i)\\b((?:postgres(?:ql)?|mysql(?:\\+\\w+)?|redis|amqps?)://[^:/@\\s]+:)"
-    r"([^@\\s/]+)(@)"
+    r"(?i)\b((?:postgres(?:ql)?|mysql(?:\+\w+)?|redis|amqps?)://[^:/@\s]+:)"
+    r"([^@\s/]+)(@)"
 )
 _FORMATTING_ERROR = "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
 
@@ -25,9 +25,9 @@ _FORMATTING_ERROR = "[LOG_MESSAGE_REDACTED_DUE_TO_FORMATTING_ERROR]"
 def redact_sensitive(value: str) -> str:
     value = _TELEGRAM_TOKEN.sub("[REDACTED_TELEGRAM_TOKEN]", value)
     value = _BEARER_TOKEN.sub("Bearer [REDACTED]", value)
-    value = _AUTHORIZATION.sub(r"\\1\\2\\3[REDACTED]", value)
-    value = _URL_PASSWORD.sub(r"\\1[REDACTED]\\3", value)
-    return _SECRET_ASSIGNMENT.sub(r"\\1\\2\\3[REDACTED]\\3", value)
+    value = _AUTHORIZATION.sub(r"\1\2\3[REDACTED]", value)
+    value = _URL_PASSWORD.sub(r"\1[REDACTED]\3", value)
+    return _SECRET_ASSIGNMENT.sub(r"\1\2\3[REDACTED]\3", value)
 
 
 def _safe_record_message(record: logging.LogRecord) -> str:

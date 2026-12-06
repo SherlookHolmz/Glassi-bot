@@ -1,4 +1,6 @@
+import asyncio
 import json
+import sys
 
 import pytest
 
@@ -76,7 +78,7 @@ async def test_application_starts_and_closes_owned_resources(monkeypatch):
     settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
     await main_module.run_application(settings)
 
-    assert "polling-started" in events
+    assert ("polling-started", True) in events
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
 
 
