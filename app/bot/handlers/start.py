@@ -1,0 +1,64 @@
+from aiogram import F, Router
+from aiogram.filters import CommandStart
+from aiogram.types import CallbackQuery, Message
+
+from app.bot.keyboards.main_menu import back_to_menu, main_menu
+from app.db.models import UserRole
+from app.services.users import UserIdentity
+
+router = Router(name="start")
+
+
+def welcome_text(actor: UserIdentity) -> str:
+    label = "مالک" if actor.role == UserRole.OWNER else "مدیر"
+    return (
+        f"سلام {actor.first_name or 'دوست من'}! 👋\n"
+        f"به **Glassi Bot** خوش آمدی.\n"
+        f"نقش شما: {label}\n\n"
+        "از منوی زیر برای مدیریت مقصدهای انتشار استفاده کن."
+    )
+
+
+@router.message(CommandStart())
+async def start_handler(message: Message, actor: UserIdentity) -> None:
+    await message.answer(
+        welcome_text(actor),
+        reply_markup=main_menu(actor),
+        parse_mode="Markdown",
+    )
+
+
+@router.message(Command("help"))
+@router.callback_query(F.data == "menu:help")
+async def help_handler(event: Message | CallbackQuery, actor: UserIdentity) -> None:
+    text = (
+        "**راهنمای Glassi Bot**\n\n"
+        "/start — منوی اصلی\n"
+        "/destinations — فهرست مقصدها\n"
+        "/add_destination — افزودن مقصد با انتخابگر تلگرام\n"
+        "/add_destination CHAT_ID — افزودن با شناسه عددی چت\n"
+    )
+    if actor.role == UserRole.OWNER:
+        text += (
+            "\nدستورات مالک:\n"
+            "/admins — فهرست مدیران\n"
+            "/admin_add USER_ID — افزودن مدیر\n"
+            "/admin_remove USER_ID — غیرفعال‌کردن مدیر"
+        )
+    if isinstance(event, Message):
+        await event.answer(text, reply_markup=back_to_menu(), parse_mode="Markdown")
+    else:
+        await event.answer()
+        if event.message is not None:
+            await event.message.answer(text, reply_markup=back_to_menu(), parse_mode="Markdown")
+
+
+@router.callback_query(F.data == "menu:home")
+async def home_callback(callback: CallbackQuery, actor: UserIdentity) -> None:
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            welcome_text(actor),
+            reply_markup=main_menu(actor),
+            parse_mode="Markdown",
+        )
