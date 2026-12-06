@@ -60,3 +60,18 @@ def test_production_accepts_valid_runtime_configuration():
     )
     assert settings.has_bot_token is True
     assert settings.has_owner_id is True
+
+
+
+def test_empty_optional_environment_variables_are_treated_as_unset(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setenv("FERNET_KEY", "")
+    monkeypatch.setenv("OWNER_TELEGRAM_ID", "")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.telegram_bot_token is None
+    assert settings.fernet_key is None
+    assert settings.owner_telegram_id is None
+    assert settings.has_bot_token is False
+    assert settings.has_owner_id is False
