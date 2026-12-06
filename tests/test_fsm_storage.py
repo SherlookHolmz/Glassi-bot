@@ -78,3 +78,23 @@ async def test_storage_keys_are_isolated(storage, key):
     other = StorageKey(bot_id=key.bot_id, chat_id=key.chat_id, user_id=9999)
     await storage.set_data(key, {"draft": "one"})
     assert await storage.get_data(other) == {}
+
+
+
+@pytest.mark.asyncio
+async def test_fsm_state_and_data_survive_database_engine_recreation(database, key):
+    from app.db.session import Database
+
+    database_path = database.engine.url.database
+    first = SQLAlchemyFSMStorage(database.sessions)
+    await first.set_state(key, "MessageWizard:after_restart")
+    await first.set_data(key, {"draft": "باقی می‌ماند", "step": 3})
+    await database.dispose()
+
+    restarted_database = Database(f"sqlite+aiosqlite:///{database_path}")
+    try:
+        restarted_storage = SQLAlchemyFSMStorage(restarted_database.sessions)
+        assert await restarted_storage.get_state(key) == "MessageWizard:after_restart"
+        assert await restarted_storage.get_data(key) == {"draft": "باقی می‌ماند", "step": 3}
+    finally:
+        await restarted_database.dispose()

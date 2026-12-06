@@ -16,7 +16,7 @@ The first release is a single-owner, self-hosted installation. The bot, optional
 
 ## Persistence
 
-SQLite + aiosqlite is the baseline. WAL, foreign keys, busy timeout, conservative synchronous mode, and bounded auto-checkpoint are configured on connections. PostgreSQL is supported through `postgresql+asyncpg` for installations that need it. Migrations are explicit (`alembic upgrade head`); application startup does not create or alter schema.
+SQLite + aiosqlite is the baseline. WAL, foreign keys, busy timeout, conservative synchronous mode, and bounded auto-checkpoint are configured on connections. PostgreSQL is supported through `postgresql+asyncpg` for installations that need it. File-backed SQLite uses a one-connection pool with no overflow; PostgreSQL is capped at two pooled connections with no overflow. Migrations are explicit (`alembic upgrade head`); application startup does not create or alter schema.
 
 The FSM key hash is calculated from the complete aiogram `StorageKey` (bot, chat, user, thread, business connection, destiny, and guest marker). JSON payloads are size-limited and validated before persistence. A weakly retained per-key event-isolation lock serializes simultaneous updates for the same key inside the single process without keeping an unbounded lock dictionary; it is not a distributed lock and must be revisited before multi-process deployment.
 

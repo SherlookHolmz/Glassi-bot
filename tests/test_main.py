@@ -197,3 +197,53 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
     assert "web-server-started" in events
     assert ("handle_signals", False) in events
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
+
+
+
+@pytest.mark.asyncio
+async def test_database_and_storage_close_even_when_bot_session_close_fails(monkeypatch):
+    events = []
+
+    class FakeDatabase:
+        sessions = object()
+
+        def __init__(self, _url):
+            pass
+
+        async def ping(self):
+            pass
+
+        async def dispose(self):
+            events.append("database-disposed")
+
+    class FakeStorage:
+        def __init__(self, _sessions, *, max_data_bytes):
+            pass
+
+        async def close(self):
+            events.append("storage-closed")
+
+    class BrokenSession:
+        async def close(self):
+            events.append("bot-session-close-failed")
+            raise RuntimeError("simulated close failure")
+
+    class FakeBot:
+        def __init__(self, *, token):
+            self.session = BrokenSession()
+
+    class FakeDispatcher:
+        async def start_polling(self, *_args, **_kwargs):
+            return None
+
+    monkeypatch.setattr(main_module, "Database", FakeDatabase)
+    monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
+    monkeypatch.setattr(main_module, "Bot", FakeBot)
+    monkeypatch.setattr(main_module, "build_dispatcher", lambda _storage: FakeDispatcher())
+    monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
+
+    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    with pytest.raises(RuntimeError, match="simulated close failure"):
+        await main_module.run_application(settings)
+
+    assert events == ["bot-session-close-failed", "storage-closed", "database-disposed"]

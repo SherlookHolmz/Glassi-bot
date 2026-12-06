@@ -1,4 +1,6 @@
+import os
 import sqlite3
+import stat
 from contextlib import closing
 
 import pytest
@@ -25,6 +27,9 @@ def test_backup_uses_sqlite_snapshot_and_checks_integrity(tmp_path):
     with closing(sqlite3.connect(result)) as connection:
         assert connection.execute("SELECT value FROM sample").fetchone()[0] == "preserved"
         assert connection.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    if os.name == "posix":
+        assert stat.S_IMODE(result.stat().st_mode) == 0o600
+        assert stat.S_IMODE(result.parent.stat().st_mode) & 0o077 == 0
 
 
 def test_backup_rejects_missing_database(tmp_path):

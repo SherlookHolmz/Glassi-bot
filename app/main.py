@@ -111,12 +111,16 @@ async def run_application(settings: Settings) -> None:
                     ):
                         logger.error("Background task exited with an exception: %r", result)
         finally:
-            if bot is not None:
-                await bot.session.close()
-            if storage is not None:
-                await storage.close()
-            await database.dispose()
-            logger.info("Application shutdown complete")
+            try:
+                if bot is not None:
+                    await bot.session.close()
+            finally:
+                try:
+                    if storage is not None:
+                        await storage.close()
+                finally:
+                    await database.dispose()
+                    logger.info("Application shutdown complete")
 
 
 def main(argv: Sequence[str] | None = None) -> None:

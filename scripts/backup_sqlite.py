@@ -25,7 +25,7 @@ def backup_sqlite(database_path: Path, output_dir: Path) -> Path:
     if not source.is_file():
         raise FileNotFoundError(f"SQLite database does not exist: {source}")
 
-    output_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     destination = output_dir / f"glassi-{timestamp}.sqlite3"
 
