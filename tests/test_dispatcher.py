@@ -2,6 +2,7 @@ import pytest
 
 from app.bot.dispatcher import build_dispatcher
 from app.bot.handlers import start
+from app.bot.handlers.errors import unhandled_update_error
 from app.bot.storage import SQLAlchemyFSMStorage
 from app.db.models import UserRole
 from app.services.users import UserService
@@ -37,5 +38,7 @@ async def test_start_handler_sends_personalized_persian_welcome_message(database
         assert "Glassi Bot" in message.response
         assert actor.role == UserRole.OWNER
         assert message.markup is not None
+        registered_error_handlers = [item.callback for item in dispatcher.errors.handlers]
+        assert unhandled_update_error in registered_error_handlers
     finally:
         await dispatcher.fsm.close()

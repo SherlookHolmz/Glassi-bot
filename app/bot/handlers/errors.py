@@ -2,16 +2,13 @@ from __future__ import annotations
 
 import logging
 
-from aiogram import Router
 from aiogram.types import ErrorEvent
 
-router = Router(name="errors")
 logger = logging.getLogger(__name__)
 _USER_ERROR_TEXT = "یک خطای داخلی رخ داد. اطلاعات خطا ثبت شد؛ لطفاً دوباره تلاش کن."
 
 
-@router.errors()
-async def unhandled_update_error(event: ErrorEvent) -> bool:
+async def unhandled_update_error(event: ErrorEvent) -> None:
     """Log unexpected handler failures and show only a generic user-facing message."""
     exception = event.exception
     update = event.update
@@ -31,7 +28,7 @@ async def unhandled_update_error(event: ErrorEvent) -> bool:
                 extra={"update_id": update.update_id},
                 exc_info=True,
             )
-        return True
+        return
 
     message = update.message
     if message is not None:
@@ -43,4 +40,3 @@ async def unhandled_update_error(event: ErrorEvent) -> bool:
                 extra={"update_id": update.update_id},
                 exc_info=True,
             )
-    return True

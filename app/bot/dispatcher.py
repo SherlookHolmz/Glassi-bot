@@ -1,6 +1,7 @@
 from aiogram import Dispatcher
 
-from app.bot.handlers import admins, destinations, errors, membership, start
+from app.bot.handlers import admins, destinations, membership, start
+from app.bot.handlers.errors import unhandled_update_error
 from app.bot.isolation import BoundedEventIsolation
 from app.bot.middlewares.authorization import AuthorizationMiddleware
 from app.bot.storage import SQLAlchemyFSMStorage
@@ -22,6 +23,8 @@ def build_dispatcher(
 
     dispatcher["user_service"] = user_service
     dispatcher["destination_service"] = destination_service
+    # Dispatcher-level handler catches exceptions from every sibling router.
+    dispatcher.errors.register(unhandled_update_error)
 
     # Only private Message and CallbackQuery interactions are authenticated.
     # my_chat_member is handled separately as a system update.
@@ -33,6 +36,5 @@ def build_dispatcher(
         admins.router,
         destinations.router,
         membership.router,
-        errors.router,
     )
     return dispatcher

@@ -43,14 +43,14 @@ async def test_unhandled_message_error_shows_only_generic_message(caplog):
     with caplog.at_level("ERROR"):
         handled = await unhandled_update_error(event)
 
-    assert handled is True
+    assert handled is None
     assert message.responses == [GENERIC_MESSAGE]
     assert "do-not-show" not in message.responses[0]
     assert "Unhandled Telegram update exception" in caplog.text
 
 
 @pytest.mark.asyncio
-async def test_unhandled_callback_error_uses_alert_and_returns_handled():
+async def test_unhandled_callback_error_uses_alert():
     callback = FakeCallback()
     event = SimpleNamespace(
         exception=RuntimeError("private failure detail"),
@@ -63,7 +63,7 @@ async def test_unhandled_callback_error_uses_alert_and_returns_handled():
 
     handled = await unhandled_update_error(event)
 
-    assert handled is True
+    assert handled is None
     assert callback.responses == [(GENERIC_MESSAGE, {"show_alert": True})]
 
 
@@ -82,5 +82,5 @@ async def test_error_handler_does_not_raise_when_user_notification_fails(caplog)
     with caplog.at_level("WARNING"):
         handled = await unhandled_update_error(event)
 
-    assert handled is True
+    assert handled is None
     assert "Could not notify user" in caplog.text
