@@ -380,6 +380,8 @@ async def test_add_destination_command_registers_numeric_chat():
         service,
     )
     assert service.add_calls[0][0] is bot
+    assert service.add_calls[0][1]["chat_id"] == -100123456
+    assert service.add_calls[0][1]["message_thread_id"] is None
     assert "با موفقیت ثبت" in message.responses[-1]
     assert "&lt;" not in message.responses[-1]
 
@@ -470,3 +472,36 @@ async def test_membership_update_synchronizes_bot_status():
     await membership.bot_membership_changed(event, Service())
     assert calls[0]["chat_id"] == -100123456
     assert calls[0]["member_status"] == "left"
+
+
+
+@pytest.mark.asyncio
+async def test_add_destination_command_accepts_forum_topic_id_and_validates_it():
+    bot = object()
+    message = FakeMessage(bot=bot)
+    service = FakeDestinationService(add_result=make_destination())
+
+    await destinations.add_destination_command(
+        message,
+        SimpleNamespace(args="-100123456 55"),
+        OWNER,
+        service,
+    )
+    assert service.add_calls[0][1]["chat_id"] == -100123456
+    assert service.add_calls[0][1]["message_thread_id"] == 55
+
+    await destinations.add_destination_command(
+        message,
+        SimpleNamespace(args="-100123456 0"),
+        OWNER,
+        service,
+    )
+    assert "Topic باید عددی مثبت" in message.responses[-1]
+
+    await destinations.add_destination_command(
+        message,
+        SimpleNamespace(args="--100123456"),
+        OWNER,
+        service,
+    )
+    assert "فرمت صحیح" in message.responses[-1]

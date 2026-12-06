@@ -72,7 +72,7 @@ async def _show_selector(message: Message) -> None:
     await message.answer(
         "برای ثبت مقصد، ابتدا ربات باید در آن کانال یا گروه عضو و ادمین باشد.\n"
         "از انتخابگر تلگرام استفاده کن؛ اگر کلاینتت از انتخابگر پشتیبانی نمی‌کند، "
-        "دستور /add_destination CHAT_ID را وارد کن.",
+        "دستور /add_destination CHAT_ID [THREAD_ID] را وارد کن.",
         reply_markup=destination_selector(),
     )
 
@@ -82,12 +82,14 @@ async def _add_destination(
     service: DestinationService,
     actor: UserIdentity,
     chat_id: int,
+    message_thread_id: int | None = None,
 ) -> None:
     try:
         destination = await service.add_chat(
             message.bot,
             added_by_user_id=actor.id,
             chat_id=chat_id,
+            message_thread_id=message_thread_id,
         )
     except DestinationError as exc:
         await message.answer(str(exc), reply_markup=ReplyKeyboardRemove())
@@ -128,14 +130,25 @@ async def add_destination_command(
         await _show_selector(message)
         return
     parts = raw.split()
-    if len(parts) != 1 or not parts[0].lstrip("-").isdecimal():
-        await message.answer("فرمت صحیح: /add_destination CHAT_ID")
+    raw_chat_id = parts[0] if parts else ""
+    valid_chat_id = raw_chat_id.isdecimal() or (
+        raw_chat_id.startswith("-") and raw_chat_id[1:].isdecimal()
+    )
+    if len(parts) not in {1, 2} or not valid_chat_id:
+        await message.answer("فرمت صحیح: /add_destination CHAT_ID [THREAD_ID]")
         return
-    chat_id = int(parts[0])
+    chat_id = int(raw_chat_id)
     if chat_id == 0:
         await message.answer("شناسه چت معتبر نیست.")
         return
-    await _add_destination(message, destination_service, actor, chat_id)
+
+    message_thread_id = None
+    if len(parts) == 2:
+        if not parts[1].isdecimal() or int(parts[1]) <= 0:
+            await message.answer("شناسه Topic باید عددی مثبت باشد.")
+            return
+        message_thread_id = int(parts[1])
+    await _add_destination(message, destination_service, actor, chat_id, message_thread_id)
 
 
 @router.callback_query(F.data == "menu:add_destination")

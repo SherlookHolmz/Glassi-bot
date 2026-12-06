@@ -23,11 +23,11 @@ def welcome_text(actor: UserIdentity) -> str:
 
 def help_text(actor: UserIdentity) -> str:
     text = (
-        "**راهنمای Glassi Bot**\n\n"
+        "<b>راهنمای Glassi Bot</b>\n\n"
         "/start — منوی اصلی\n"
         "/destinations — فهرست مقصدها\n"
         "/add_destination — افزودن مقصد با انتخابگر تلگرام\n"
-        "/add_destination CHAT_ID — افزودن با شناسه عددی چت\n"
+        "/add_destination CHAT_ID [THREAD_ID] — افزودن مقصد یا Topic\n"
     )
     if actor.role == UserRole.OWNER:
         text += (
@@ -75,5 +75,5 @@ async def home_callback(callback: CallbackQuery, actor: UserIdentity) -> None:
         await callback.message.edit_text(
             welcome_text(actor),
             reply_markup=main_menu(actor),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )

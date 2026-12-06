@@ -2,14 +2,14 @@
 
 ## Runtime shape
 
-The first release is a single-owner, self-hosted installation. The bot, optional FastAPI health/API application, and their async services share one Python process and one asyncio event loop. Polling is the only implemented Telegram transport in this Phase 0 scaffold. A webhook transport must be added as a mutually exclusive runtime mode, never alongside polling for the same bot token.
+The first release is a single-owner, self-hosted installation. The bot, optional FastAPI health/API application, and their async services share one Python process and one asyncio event loop. Polling is the implemented Telegram transport in the current core engine. A webhook transport must be added as a mutually exclusive runtime mode, never alongside polling for the same bot token.
 
 ## Boundaries
 
 - `app/bot`: aiogram dispatcher, Persian handlers/keyboards, authorization middleware, membership updates, and FSM adapter.
 - `app/core`: cross-cutting security, logging, and error primitives.
 - `app/db`: SQLAlchemy metadata, Owner/Admin accounts, destinations, sessions, and persistence.
-- `app/services`: future destination, message, publishing, media, and scheduling services.
+- `app/services`: Owner/Admin and destination services are implemented; message, publishing, media, and scheduling services follow in later phases.
 - `app/api`: optional HTTP endpoints. The default health API is loopback-only and disabled unless configured.
 - `alembic`: database schema history.
 - `scripts`: explicit operator tools; no automatic server mutation.

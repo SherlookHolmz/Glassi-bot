@@ -18,7 +18,7 @@ python -m app --check-config
 python -m app
 ```
 
-The configured owner is created idempotently at startup. Unknown users receive no management access; the owner can grant or revoke Admin access using numeric Telegram IDs. For destination registration, the bot must already be an administrator in the selected chat; channel destinations specifically require posting permission. For this phase the bot uses long polling, so no public domain, reverse proxy, or inbound Telegram webhook port is required. The optional health server defaults to disabled and loopback binding.
+The configured owner is created idempotently at startup. Unknown users receive no management access; the owner can grant or revoke Admin access using numeric Telegram IDs. For destination registration, the bot must already be an administrator in the selected chat; channel destinations specifically require posting permission. For a forum topic, use `/add_destination CHAT_ID THREAD_ID` after selecting or locating the parent supergroup. For this phase the bot uses long polling, so no public domain, reverse proxy, or inbound Telegram webhook port is required. The optional health server defaults to disabled and loopback binding.
 
 ## systemd
 
