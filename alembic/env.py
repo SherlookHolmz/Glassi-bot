@@ -66,6 +66,17 @@ async def run_async_migrations() -> None:
     if is_file_sqlite and not parsed_url.database.startswith("file:"):
         database_path = Path(parsed_url.database).expanduser()
         database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            descriptor = os.open(
+                database_path,
+                os.O_CREAT | os.O_EXCL | os.O_RDWR,
+                0o600,
+            )
+        except FileExistsError:
+            # Preserve the permissions and contents of an existing database.
+            pass
+        else:
+            os.close(descriptor)
     config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
     connectable = async_engine_from_config(
         config.get_section(config.config_ini_section, {}),

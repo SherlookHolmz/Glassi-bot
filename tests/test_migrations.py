@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import stat
 import subprocess
 import sys
 from contextlib import closing
@@ -26,3 +27,5 @@ def test_initial_alembic_migration_on_fresh_database(tmp_path):
         assert "alembic_version" in tables
         assert "fsm_records" in tables
         assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+    if os.name == "posix":
+        assert stat.S_IMODE(database_path.stat().st_mode) == 0o600
