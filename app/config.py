@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     telegram_bot_token: SecretStr | None = None
     fernet_key: SecretStr | None = None
+    owner_telegram_id: int | None = Field(default=None, gt=0, le=4_503_599_627_370_495)
     database_url: str = "sqlite+aiosqlite:///./data/glassi.db"
 
     web_enabled: bool = False
@@ -58,6 +59,8 @@ class Settings(BaseSettings):
             key = self.fernet_key.get_secret_value().strip() if self.fernet_key else ""
             if not token:
                 raise ValueError("TELEGRAM_BOT_TOKEN is required in production")
+            if self.owner_telegram_id is None:
+                raise ValueError("OWNER_TELEGRAM_ID is required in production")
             if not key:
                 raise ValueError("FERNET_KEY is required in production")
             try:
@@ -69,6 +72,10 @@ class Settings(BaseSettings):
     @property
     def has_bot_token(self) -> bool:
         return bool(self.telegram_bot_token and self.telegram_bot_token.get_secret_value().strip())
+
+    @property
+    def has_owner_id(self) -> bool:
+        return self.owner_telegram_id is not None
 
 
 @lru_cache(maxsize=1)
