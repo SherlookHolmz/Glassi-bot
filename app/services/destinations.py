@@ -140,7 +140,10 @@ class DestinationService:
             ChatMemberStatus.CREATOR.value,
             ChatMemberStatus.ADMINISTRATOR.value,
         }
-        if chat_type == ChatType.CHANNEL.value and member_status == ChatMemberStatus.ADMINISTRATOR.value:
+        if (
+            chat_type == ChatType.CHANNEL.value
+            and member_status == ChatMemberStatus.ADMINISTRATOR.value
+        ):
             is_active = bool(can_post_messages)
 
         async with self._sessions.begin() as session:
