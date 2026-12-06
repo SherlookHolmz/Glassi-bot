@@ -49,9 +49,10 @@ class FakeMessage:
 
 
 class FakeCallback:
-    def __init__(self, *, data=None, message=None):
+    def __init__(self, *, data=None, message=None, bot=None):
         self.data = data
         self.message = message or FakeMessage()
+        self.bot = bot
         self.answers = []
 
     async def answer(self, text=None, **kwargs):
@@ -76,8 +77,8 @@ class FakeDestinationService:
             raise self.add_error
         return self.add_result
 
-    async def toggle_active(self, destination_id):
-        self.toggle_calls.append(destination_id)
+    async def set_active(self, destination_id, *, active, bot=None):
+        self.toggle_calls.append((destination_id, active, bot))
         return self.toggle_result
 
 
@@ -424,22 +425,17 @@ async def test_cancel_destination_selector_hides_reply_keyboard():
 
 
 @pytest.mark.asyncio
-async def test_toggle_destination_callback_handles_invalid_missing_and_success():
-    callback = FakeCallback(data="destination:toggle:not-id")
+async def test_destination_activation_callback_validates_payload_and_sets_state():
+    callback = FakeCallback(data="destination:set-active:not-id:1")
     await destinations.toggle_destination_callback(callback, FakeDestinationService())
     assert callback.answers[-1][1]["show_alert"] is True
 
-    callback = FakeCallback(
-        data="destination:toggle:999",
-        message=FakeMessage(),
-    )
+    callback = FakeCallback(data="destination:set-active:1:x")
     await destinations.toggle_destination_callback(callback, FakeDestinationService())
-    assert "پیدا نشد" in callback.answers[-1][0]
+    assert callback.answers[-1][1]["show_alert"] is True
 
-    callback = FakeCallback(
-        data="destination:toggle:1",
-        message=FakeMessage(),
-    )
+    bot = object()
+    callback = FakeCallback(data="destination:set-active:1:1", bot=bot)
     service = FakeDestinationService(
         items=[make_destination(active=False)],
         toggle_result=make_destination(active=True),
@@ -447,7 +443,12 @@ async def test_toggle_destination_callback_handles_invalid_missing_and_success()
     await destinations.toggle_destination_callback(callback, service)
     assert callback.answers[-1][0] == "وضعیت مقصد تغییر کرد."
     assert "مقصدهای ثبت‌شده" in callback.message.edits[0]
-    assert service.toggle_calls == [1]
+    assert service.toggle_calls == [(1, True, bot)]
+
+    callback = FakeCallback(data="destination:set-active:1:0")
+    service = FakeDestinationService(toggle_result=make_destination(active=False))
+    await destinations.toggle_destination_callback(callback, service)
+    assert service.toggle_calls == [(1, False, None)]
 
 
 @pytest.mark.asyncio

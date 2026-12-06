@@ -57,12 +57,13 @@ def destination_list(items: list[DestinationInfo]) -> InlineKeyboardMarkup:
             "group": "گروه",
             "supergroup": "سوپرگروه",
         }.get(item.chat_type, item.chat_type)
-        label = f"{status} {item.title[:28]} · {kind}"
+        action = "غیرفعال‌کردن" if item.is_active else "فعال‌سازی"
+        label = f"{status} {item.title[:28]} · {kind} · {action}"
         rows.append(
             [
                 InlineKeyboardButton(
                     text=label[:60],
-                    callback_data=f"destination:toggle:{item.id}",
+                    callback_data=f"destination:set-active:{item.id}:{0 if item.is_active else 1}",
                 )
             ]
         )

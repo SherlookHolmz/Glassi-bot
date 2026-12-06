@@ -118,12 +118,47 @@ class DestinationService:
             ).all()
             return [self._to_info(row) for row in rows]
 
-    async def toggle_active(self, destination_id: int) -> DestinationInfo | None:
+    async def set_active(
+        self,
+        destination_id: int,
+        *,
+        active: bool,
+        bot: Any | None = None,
+    ) -> DestinationInfo | None:
+        # Re-enabling a destination requires a fresh Telegram permission check.
+        verified_chat = None
+        verified_type = None
+        if active:
+            if bot is None:
+                raise DestinationError("برای فعال‌سازی دوباره، بررسی دسترسی ربات لازم است.")
+            async with self._sessions() as session:
+                existing = await session.get(Destination, destination_id)
+                if existing is None:
+                    return None
+                chat_id = existing.chat_id
+                thread_id = existing.message_thread_id
+            verified_chat, verified_type = await self._verify_bot_access(bot, chat_id)
+            if thread_id is not None and (
+                verified_type != ChatType.SUPERGROUP.value
+                or not bool(getattr(verified_chat, "is_forum", False))
+            ):
+                raise DestinationError("دسترسی Forum برای این Topic دیگر معتبر نیست.")
+
         async with self._sessions.begin() as session:
             destination = await session.get(Destination, destination_id)
             if destination is None:
                 return None
-            destination.is_active = not destination.is_active
+            destination.is_active = active
+            if active and verified_chat is not None:
+                destination.chat_type = verified_type
+                destination.title = (
+                    getattr(verified_chat, "title", None)
+                    or getattr(verified_chat, "username", None)
+                    or str(verified_chat.id)
+                )[:255]
+                username = getattr(verified_chat, "username", None)
+                destination.username = username[:64] if username else None
+                destination.is_forum = bool(getattr(verified_chat, "is_forum", False))
             await session.flush()
             result = self._to_info(destination)
         return result

@@ -169,16 +169,26 @@ async def cancel_destination_selector(message: Message) -> None:
     await message.answer("عملیات افزودن مقصد لغو شد.", reply_markup=ReplyKeyboardRemove())
 
 
-@router.callback_query(F.data.startswith("destination:toggle:"))
+@router.callback_query(F.data.startswith("destination:set-active:"))
 async def toggle_destination_callback(
     callback: CallbackQuery,
     destination_service: DestinationService,
 ) -> None:
-    raw_id = (callback.data or "").rsplit(":", 1)[-1]
-    if not raw_id.isdecimal():
-        await callback.answer("شناسه مقصد معتبر نیست.", show_alert=True)
+    parts = (callback.data or "").split(":")
+    if len(parts) != 4 or not parts[2].isdecimal() or parts[3] not in {"0", "1"}:
+        await callback.answer("درخواست تغییر وضعیت مقصد معتبر نیست.", show_alert=True)
         return
-    item = await destination_service.toggle_active(int(raw_id))
+    destination_id = int(parts[2])
+    active = parts[3] == "1"
+    try:
+        item = await destination_service.set_active(
+            destination_id,
+            active=active,
+            bot=callback.bot if active else None,
+        )
+    except DestinationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
     if item is None:
         await callback.answer("مقصد پیدا نشد.", show_alert=True)
         return

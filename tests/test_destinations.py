@@ -130,3 +130,48 @@ async def test_invalid_database_owner_reference_is_rejected(database):
     service = DestinationService(database.sessions)
     with pytest.raises(IntegrityError):
         await service.add_chat(FakeBot(), added_by_user_id=999999, chat_id=-100123456)
+
+
+
+@pytest.mark.asyncio
+async def test_reactivation_rechecks_bot_admin_and_channel_post_permissions(destination_context):
+    service, owner = destination_context
+    original_bot = FakeBot(title="Verified channel")
+    item = await service.add_chat(
+        original_bot,
+        added_by_user_id=owner.id,
+        chat_id=-100112233,
+    )
+    await service.set_active(item.id, active=False)
+
+    with pytest.raises(DestinationError, match="Administrator"):
+        await service.set_active(
+            item.id,
+            active=True,
+            bot=FakeBot(status=ChatMemberStatus.MEMBER),
+        )
+    assert (await service.list_destinations())[0].is_active is False
+
+    with pytest.raises(DestinationError, match="مجوز ارسال"):
+        await service.set_active(
+            item.id,
+            active=True,
+            bot=FakeBot(can_post_messages=False),
+        )
+
+    enabled = await service.set_active(item.id, active=True, bot=original_bot)
+    assert enabled is not None and enabled.is_active is True
+    assert enabled.title == "Verified channel"
+
+
+@pytest.mark.asyncio
+async def test_reactivation_without_bot_instance_fails_closed(destination_context):
+    service, owner = destination_context
+    item = await service.add_chat(
+        FakeBot(),
+        added_by_user_id=owner.id,
+        chat_id=-100112234,
+    )
+    await service.set_active(item.id, active=False)
+    with pytest.raises(DestinationError, match="بررسی دسترسی ربات"):
+        await service.set_active(item.id, active=True)
