@@ -1,21 +1,40 @@
 from aiogram import Dispatcher
-from aiogram.filters import CommandStart
-from aiogram.types import Message
 
+from app.bot.handlers import admins, destinations, membership, start
+from app.bot.handlers.errors import unhandled_update_error
 from app.bot.isolation import BoundedEventIsolation
+from app.bot.middlewares.authorization import AuthorizationMiddleware
 from app.bot.storage import SQLAlchemyFSMStorage
+from app.services.destinations import DestinationService
+from app.services.users import UserService
 
 
-def build_dispatcher(storage: SQLAlchemyFSMStorage) -> Dispatcher:
+def build_dispatcher(
+    storage: SQLAlchemyFSMStorage,
+    sessions,
+    owner_telegram_id: int,
+) -> Dispatcher:
     dispatcher = Dispatcher(
         storage=storage,
         events_isolation=BoundedEventIsolation(),
     )
+    user_service = UserService(sessions, owner_telegram_id)
+    destination_service = DestinationService(sessions)
 
-    @dispatcher.message(CommandStart())
-    async def start_handler(message: Message) -> None:
-        await message.answer(
-            "سلام! به Glassi Bot خوش آمدی.\nهسته اولیه فعال است؛ پیام‌ساز در مراحل بعدی اضافه می‌شود."
-        )
+    dispatcher["user_service"] = user_service
+    dispatcher["destination_service"] = destination_service
+    # Dispatcher-level handler catches exceptions from every sibling router.
+    dispatcher.errors.register(unhandled_update_error)
 
+    # Only private Message and CallbackQuery interactions are authenticated.
+    # my_chat_member is handled separately as a system update.
+    dispatcher.message.outer_middleware(AuthorizationMiddleware(sessions))
+    dispatcher.callback_query.outer_middleware(AuthorizationMiddleware(sessions))
+
+    dispatcher.include_routers(
+        start.router,
+        admins.router,
+        destinations.router,
+        membership.router,
+    )
     return dispatcher

@@ -8,8 +8,16 @@ from app import main as main_module
 from app.config import Settings
 
 
+async def _noop_async(*_args, **_kwargs):
+    return None
+
+
 def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
 
     main_module.main(["--check-config"])
@@ -17,6 +25,7 @@ def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
     output = json.loads(capsys.readouterr().out)
     assert output["status"] == "valid"
     assert output["bot_token_configured"] is True
+    assert output["owner_id_configured"] is True
     assert "local-test-token" not in json.dumps(output)
 
 
@@ -72,10 +81,15 @@ async def test_application_starts_and_closes_owned_resources(monkeypatch):
     monkeypatch.setattr(main_module, "Database", FakeDatabase)
     monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
     monkeypatch.setattr(main_module, "Bot", FakeBot)
-    monkeypatch.setattr(main_module, "build_dispatcher", lambda _storage: FakeDispatcher())
+    monkeypatch.setattr(main_module, "build_dispatcher", lambda *_args: FakeDispatcher())
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
+    monkeypatch.setattr(main_module, "ensure_owner_account", _noop_async)
 
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     await main_module.run_application(settings)
 
     assert ("polling-started", True) in events
@@ -98,7 +112,11 @@ async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
 
     monkeypatch.setattr(main_module, "Database", FailingDatabase)
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
 
     with pytest.raises(RuntimeError, match="database unavailable"):
         await main_module.run_application(settings)
@@ -106,7 +124,11 @@ async def test_database_is_disposed_when_initial_ping_fails(monkeypatch):
 
 
 def test_main_without_check_config_delegates_to_asyncio_run(monkeypatch):
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     calls = []
 
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
@@ -184,12 +206,14 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
     monkeypatch.setattr(main_module, "Database", FakeDatabase)
     monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
     monkeypatch.setattr(main_module, "Bot", FakeBot)
-    monkeypatch.setattr(main_module, "build_dispatcher", lambda _storage: dispatcher)
+    monkeypatch.setattr(main_module, "build_dispatcher", lambda *_args: dispatcher)
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
 
+    monkeypatch.setattr(main_module, "ensure_owner_account", _noop_async)
     settings = Settings(
         _env_file=None,
         telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
         web_enabled=True,
     )
     await main_module.run_application(settings)
@@ -238,10 +262,15 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
     monkeypatch.setattr(main_module, "Database", FakeDatabase)
     monkeypatch.setattr(main_module, "SQLAlchemyFSMStorage", FakeStorage)
     monkeypatch.setattr(main_module, "Bot", FakeBot)
-    monkeypatch.setattr(main_module, "build_dispatcher", lambda _storage: FakeDispatcher())
+    monkeypatch.setattr(main_module, "build_dispatcher", lambda *_args: FakeDispatcher())
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
+    monkeypatch.setattr(main_module, "ensure_owner_account", _noop_async)
 
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token")
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     with pytest.raises(RuntimeError, match="simulated close failure"):
         await main_module.run_application(settings)
 
