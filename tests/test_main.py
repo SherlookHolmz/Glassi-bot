@@ -85,7 +85,11 @@ async def test_application_starts_and_closes_owned_resources(monkeypatch):
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
     monkeypatch.setattr(main_module, "ensure_owner_account", _noop_async)
 
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token", owner_telegram_id=101)
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     await main_module.run_application(settings)
 
     assert ("polling-started", True) in events
