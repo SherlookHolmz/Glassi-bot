@@ -1,0 +1,28 @@
+services:
+  glassi-bot:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: glassi-bot:local
+    restart: unless-stopped
+    init: true
+    env_file:
+      - ../.env
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:////var/lib/glassi/glassi.db
+      WEB_ENABLED: "false"
+    volumes:
+      - glassi-data:/var/lib/glassi
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 64
+
+volumes:
+  glassi-data:
