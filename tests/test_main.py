@@ -199,7 +199,6 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
 
 
-
 @pytest.mark.asyncio
 async def test_database_and_storage_close_even_when_bot_session_close_fails(monkeypatch):
     events = []

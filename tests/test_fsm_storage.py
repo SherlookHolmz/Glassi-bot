@@ -80,7 +80,6 @@ async def test_storage_keys_are_isolated(storage, key):
     assert await storage.get_data(other) == {}
 
 
-
 @pytest.mark.asyncio
 async def test_fsm_state_and_data_survive_database_engine_recreation(database, key):
     from app.db.session import Database
