@@ -148,9 +148,7 @@ class DestinationService:
 
         async with self._sessions.begin() as session:
             rows = (
-                await session.scalars(
-                    select(Destination).where(Destination.chat_id == chat_id)
-                )
+                await session.scalars(select(Destination).where(Destination.chat_id == chat_id))
             ).all()
             for destination in rows:
                 destination.is_active = is_active

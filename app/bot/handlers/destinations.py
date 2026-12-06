@@ -93,8 +93,7 @@ async def _add_destination(
         await message.answer(str(exc), reply_markup=ReplyKeyboardRemove())
         return
     await message.answer(
-        "✅ مقصد با موفقیت ثبت و دسترسی ارسال آن بررسی شد.\n\n"
-        + _format_destination(destination),
+        "✅ مقصد با موفقیت ثبت و دسترسی ارسال آن بررسی شد.\n\n" + _format_destination(destination),
         reply_markup=ReplyKeyboardRemove(),
         parse_mode="HTML",
     )

@@ -51,9 +51,7 @@ class UserService:
                 raise OwnerConfigurationError("More than one owner record exists")
 
             account = await session.scalar(
-                select(UserAccount).where(
-                    UserAccount.telegram_user_id == self.owner_telegram_id
-                )
+                select(UserAccount).where(UserAccount.telegram_user_id == self.owner_telegram_id)
             )
             if account is None:
                 account = UserAccount(

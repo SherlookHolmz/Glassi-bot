@@ -12,16 +12,12 @@ def main_menu(actor: UserIdentity) -> InlineKeyboardMarkup:
         ],
     ]
     if actor.role == UserRole.OWNER:
-        rows.append(
-            [InlineKeyboardButton(text="👥 مدیریت مدیران", callback_data="menu:admins")]
-        )
+        rows.append([InlineKeyboardButton(text="👥 مدیریت مدیران", callback_data="menu:admins")])
     rows.append([InlineKeyboardButton(text="ℹ️ راهنما", callback_data="menu:help")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def back_to_menu() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text="⬅️ منوی اصلی", callback_data="menu:home")]
-        ]
+        inline_keyboard=[[InlineKeyboardButton(text="⬅️ منوی اصلی", callback_data="menu:home")]]
     )

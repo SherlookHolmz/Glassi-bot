@@ -67,9 +67,7 @@ class AuthorizationMiddleware:
 
         if identity is None:
             if isinstance(event, Message):
-                await event.answer(
-                    "این ربات خصوصی است و دسترسی شما هنوز توسط مالک فعال نشده است."
-                )
+                await event.answer("این ربات خصوصی است و دسترسی شما هنوز توسط مالک فعال نشده است.")
             else:
                 await event.answer("دسترسی شما فعال نیست.", show_alert=True)
             return None

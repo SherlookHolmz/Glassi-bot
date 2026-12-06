@@ -114,9 +114,7 @@ async def test_bot_membership_removal_deactivates_all_chat_topics(destination_co
     service, owner = destination_context
     bot = FakeBot(chat_type=ChatType.SUPERGROUP, is_forum=True)
     await service.add_chat(bot, added_by_user_id=owner.id, chat_id=-100987654)
-    await service.add_chat(
-        bot, added_by_user_id=owner.id, chat_id=-100987654, message_thread_id=55
-    )
+    await service.add_chat(bot, added_by_user_id=owner.id, chat_id=-100987654, message_thread_id=55)
     affected = await service.sync_bot_membership(
         chat_id=-100987654,
         chat_type=ChatType.SUPERGROUP.value,
@@ -131,6 +129,4 @@ async def test_bot_membership_removal_deactivates_all_chat_topics(destination_co
 async def test_invalid_database_owner_reference_is_rejected(database):
     service = DestinationService(database.sessions)
     with pytest.raises(IntegrityError):
-        await service.add_chat(
-            FakeBot(), added_by_user_id=999999, chat_id=-100123456
-        )
+        await service.add_chat(FakeBot(), added_by_user_id=999999, chat_id=-100123456)
