@@ -1,6 +1,7 @@
 import pytest
 
 from app.bot.dispatcher import build_dispatcher
+from app.bot.handlers import start
 from app.bot.storage import SQLAlchemyFSMStorage
 from app.db.models import UserRole
 from app.services.users import UserService
@@ -28,7 +29,7 @@ async def test_start_handler_sends_personalized_persian_welcome_message(database
     try:
         handler = next(
             item.callback
-            for item in dispatcher.message.handlers
+            for item in start.router.message.handlers
             if item.callback.__name__ == "start_handler"
         )
         await handler(message, actor)

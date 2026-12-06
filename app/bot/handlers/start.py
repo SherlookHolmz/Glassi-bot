@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, Message
 
 from app.bot.keyboards.main_menu import back_to_menu, main_menu
@@ -19,18 +19,7 @@ def welcome_text(actor: UserIdentity) -> str:
     )
 
 
-@router.message(CommandStart())
-async def start_handler(message: Message, actor: UserIdentity) -> None:
-    await message.answer(
-        welcome_text(actor),
-        reply_markup=main_menu(actor),
-        parse_mode="Markdown",
-    )
-
-
-@router.message(Command("help"))
-@router.callback_query(F.data == "menu:help")
-async def help_handler(event: Message | CallbackQuery, actor: UserIdentity) -> None:
+def help_text(actor: UserIdentity) -> str:
     text = (
         "**راهنمای Glassi Bot**\n\n"
         "/start — منوی اصلی\n"
@@ -45,12 +34,36 @@ async def help_handler(event: Message | CallbackQuery, actor: UserIdentity) -> N
             "/admin_add USER_ID — افزودن مدیر\n"
             "/admin_remove USER_ID — غیرفعال‌کردن مدیر"
         )
-    if isinstance(event, Message):
-        await event.answer(text, reply_markup=back_to_menu(), parse_mode="Markdown")
-    else:
-        await event.answer()
-        if event.message is not None:
-            await event.message.answer(text, reply_markup=back_to_menu(), parse_mode="Markdown")
+    return text
+
+
+@router.message(CommandStart())
+async def start_handler(message: Message, actor: UserIdentity) -> None:
+    await message.answer(
+        welcome_text(actor),
+        reply_markup=main_menu(actor),
+        parse_mode="Markdown",
+    )
+
+
+@router.message(Command("help"))
+async def help_message_handler(message: Message, actor: UserIdentity) -> None:
+    await message.answer(
+        help_text(actor),
+        reply_markup=back_to_menu(),
+        parse_mode="Markdown",
+    )
+
+
+@router.callback_query(F.data == "menu:help")
+async def help_callback_handler(callback: CallbackQuery, actor: UserIdentity) -> None:
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.answer(
+            help_text(actor),
+            reply_markup=back_to_menu(),
+            parse_mode="Markdown",
+        )
 
 
 @router.callback_query(F.data == "menu:home")
