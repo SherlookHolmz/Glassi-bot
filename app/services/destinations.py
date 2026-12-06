@@ -31,14 +31,8 @@ class DestinationService:
     def __init__(self, sessions: async_sessionmaker) -> None:
         self._sessions = sessions
 
-    async def add_chat(
-        self,
-        bot: Any,
-        *,
-        added_by_user_id: int,
-        chat_id: int,
-        message_thread_id: int | None = None,
-    ) -> DestinationInfo:
+    @classmethod
+    async def _verify_bot_access(cls, bot: Any, chat_id: int) -> tuple[Any, str]:
         try:
             chat = await bot.get_chat(chat_id)
             member = await bot.get_chat_member(chat_id, bot.id)
@@ -47,7 +41,7 @@ class DestinationService:
                 "به این مقصد دسترسی ندارم. مطمئن شو ربات به گروه/کانال اضافه شده است."
             ) from exc
 
-        chat_type = self._enum_value(chat.type)
+        chat_type = cls._enum_value(chat.type)
         if chat_type not in {
             ChatType.CHANNEL.value,
             ChatType.GROUP.value,
@@ -55,7 +49,7 @@ class DestinationService:
         }:
             raise DestinationError("فقط کانال، گروه و سوپرگروه قابل ثبت هستند.")
 
-        member_status = self._enum_value(member.status)
+        member_status = cls._enum_value(member.status)
         if member_status not in {
             ChatMemberStatus.CREATOR.value,
             ChatMemberStatus.ADMINISTRATOR.value,
@@ -68,6 +62,17 @@ class DestinationService:
             and not bool(getattr(member, "can_post_messages", False))
         ):
             raise DestinationError("ربات ادمین کانال است، اما مجوز ارسال پست ندارد.")
+        return chat, chat_type
+
+    async def add_chat(
+        self,
+        bot: Any,
+        *,
+        added_by_user_id: int,
+        chat_id: int,
+        message_thread_id: int | None = None,
+    ) -> DestinationInfo:
+        chat, chat_type = await self._verify_bot_access(bot, chat_id)
 
         is_forum = bool(getattr(chat, "is_forum", False))
         if message_thread_id is not None:

@@ -197,7 +197,7 @@ def test_destination_selector_and_list_keyboards():
 
     markup = destination_list([make_destination(), make_destination(2, active=False)])
     assert len(markup.inline_keyboard) == 3
-    assert markup.inline_keyboard[0][0].callback_data == "destination:toggle:1"
+    assert markup.inline_keyboard[0][0].callback_data == "destination:set-active:1:0"
     assert "🟢" in markup.inline_keyboard[0][0].text
     assert "⚪" in markup.inline_keyboard[1][0].text
 
