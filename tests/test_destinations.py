@@ -131,6 +131,7 @@ async def test_invalid_database_owner_reference_is_rejected(database):
     with pytest.raises(IntegrityError):
         await service.add_chat(FakeBot(), added_by_user_id=999999, chat_id=-100123456)
 
+
 @pytest.mark.asyncio
 async def test_reactivation_rechecks_bot_admin_and_channel_post_permissions(destination_context):
     service, owner = destination_context
