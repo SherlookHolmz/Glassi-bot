@@ -62,7 +62,6 @@ def test_production_accepts_valid_runtime_configuration():
     assert settings.has_owner_id is True
 
 
-
 def test_empty_optional_environment_variables_are_treated_as_unset(monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "")
     monkeypatch.setenv("FERNET_KEY", "")
