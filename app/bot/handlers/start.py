@@ -53,7 +53,7 @@ async def help_message_handler(message: Message, actor: UserIdentity) -> None:
     await message.answer(
         help_text(actor),
         reply_markup=back_to_menu(),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 
@@ -64,7 +64,7 @@ async def help_callback_handler(callback: CallbackQuery, actor: UserIdentity) ->
         await callback.message.answer(
             help_text(actor),
             reply_markup=back_to_menu(),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )
 
 

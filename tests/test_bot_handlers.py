@@ -474,7 +474,6 @@ async def test_membership_update_synchronizes_bot_status():
     assert calls[0]["member_status"] == "left"
 
 
-
 @pytest.mark.asyncio
 async def test_add_destination_command_accepts_forum_topic_id_and_validates_it():
     bot = object()
