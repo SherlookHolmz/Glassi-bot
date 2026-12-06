@@ -52,12 +52,7 @@ class Database:
         *,
         read_only: bool = False,
     ) -> None:
-        if (
-            not database
-            or database == ":memory:"
-            or database.startswith("file:")
-            or read_only
-        ):
+        if not database or database == ":memory:" or database.startswith("file:") or read_only:
             return
 
         path = Path(database).expanduser()

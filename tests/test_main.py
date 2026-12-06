@@ -121,7 +121,6 @@ def test_main_without_check_config_delegates_to_asyncio_run(monkeypatch):
     assert len(calls) == 1
 
 
-
 @pytest.mark.asyncio
 async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatch):
     events = []
