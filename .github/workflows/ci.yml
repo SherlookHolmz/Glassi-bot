@@ -47,7 +47,7 @@ jobs:
         run: ruff format --check .
 
       - name: Audit installed Python dependencies
-        run: pip-audit --progress-spinner off
+        run: pip-audit --skip-editable --progress-spinner off
 
       - name: Test
         run: pytest --cov -W error::ResourceWarning
