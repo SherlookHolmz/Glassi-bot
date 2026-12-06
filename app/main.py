@@ -13,8 +13,13 @@ from app.bot.storage import SQLAlchemyFSMStorage
 from app.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.services.users import UserService
 
 logger = logging.getLogger(__name__)
+
+
+async def ensure_owner_account(sessions, owner_telegram_id: int) -> None:
+    await UserService(sessions, owner_telegram_id).ensure_owner()
 
 
 async def run_application(settings: Settings) -> None:
@@ -22,6 +27,11 @@ async def run_application(settings: Settings) -> None:
         raise RuntimeError(
             "TELEGRAM_BOT_TOKEN is missing. Set it in the local .env file; never commit it."
         )
+    if settings.owner_telegram_id is None:
+        raise RuntimeError(
+            "OWNER_TELEGRAM_ID is missing. Set your numeric Telegram user ID in .env."
+        )
+    owner_telegram_id = settings.owner_telegram_id
 
     configure_logging(settings.log_level)
     database = Database(settings.database_url)
@@ -34,11 +44,12 @@ async def run_application(settings: Settings) -> None:
 
     try:
         await database.ping()
+        await ensure_owner_account(database.sessions, owner_telegram_id)
         storage = SQLAlchemyFSMStorage(
             database.sessions,
             max_data_bytes=settings.fsm_max_data_bytes,
         )
-        dispatcher = build_dispatcher(storage)
+        dispatcher = build_dispatcher(storage, database.sessions, owner_telegram_id)
         bot = Bot(token=settings.telegram_bot_token.get_secret_value())  # type: ignore[union-attr]
 
         if settings.web_enabled:
@@ -141,6 +152,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                     "environment": settings.app_env,
                     "database_driver": settings.database_url.split(":", 1)[0],
                     "bot_token_configured": settings.has_bot_token,
+                    "owner_id_configured": settings.has_owner_id,
                     "web_enabled": settings.web_enabled,
                 },
                 ensure_ascii=False,

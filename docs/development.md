@@ -16,7 +16,7 @@ pip install -e '.[dev,web]'
 cp .env.example .env
 ```
 
-Set environment values locally. Keep `.env` out of Git. `python -m app --check-config` validates configuration without contacting Telegram.
+Set `TELEGRAM_BOT_TOKEN` and your numeric `OWNER_TELEGRAM_ID` locally. Keep `.env` out of Git. `python -m app --check-config` validates configuration without contacting Telegram.
 
 ## Database lifecycle
 

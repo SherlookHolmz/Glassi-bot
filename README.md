@@ -2,7 +2,7 @@
 
 **Telegram Channel Studio** is a self-hosted Telegram publishing studio. Each owner runs an independent installation. The product is designed to work through Telegram Bot Chat without requiring a domain or Mini App.
 
-> **Current status: Phase 0 / preparation scaffold.** This repository currently contains the project foundation, configuration, database migration, persistent aiogram FSM storage, health endpoints, a backup utility, tests, and CI. The message studio, destination management, scheduler, and giveaway engine are not implemented yet.
+> **Current status: Phase 1 / core engine in progress.** The repository includes the project foundation, secure configuration, database migrations, persistent FSM, Owner/Admin authorization, a Persian control menu, verified destination registration, membership synchronization, health endpoints, backup tooling, tests, and CI. Message composition, publishing, scheduling, and giveaways remain future phases.
 
 ## Architecture baseline
 
@@ -28,7 +28,7 @@ pip install -e ".[dev,web]"
 Copy-Item .env.example .env
 ```
 
-Set `TELEGRAM_BOT_TOKEN` in `.env` using a token obtained from BotFather. Do not send it in chat or commit it. Then run:
+Set `TELEGRAM_BOT_TOKEN` in `.env` using a token obtained from BotFather, and set `OWNER_TELEGRAM_ID` to your numeric Telegram user ID. Do not send the bot token in chat or commit either value. The owner account is bootstrapped on first start; all other users are denied until the owner adds them. Then run:
 
 ```powershell
 python -m app --check-config
