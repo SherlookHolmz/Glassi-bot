@@ -1,3 +1,5 @@
+from html import escape
+
 from aiogram import F, Router
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
@@ -20,7 +22,7 @@ async def _render_admins(event: Message | CallbackQuery, user_service: UserServi
         body = "هنوز مدیری ثبت نشده است."
     else:
         lines = [
-            f"• {admin.first_name or 'Admin'} — <code>{admin.telegram_user_id}</code>"
+            f"• {escape(admin.first_name or 'Admin')} — <code>{admin.telegram_user_id}</code>"
             for admin in admins
         ]
         body = "\n".join(lines)

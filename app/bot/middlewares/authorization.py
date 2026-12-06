@@ -32,7 +32,7 @@ class AuthorizationMiddleware:
         else:
             chat = event.message.chat if event.message is not None else None
 
-        if chat is not None and chat.type != ChatType.PRIVATE:
+        if chat is None or chat.type != ChatType.PRIVATE:
             if isinstance(event, Message):
                 await event.answer("برای مدیریت Glassi Bot از گفت‌وگوی خصوصی ربات استفاده کن.")
             else:

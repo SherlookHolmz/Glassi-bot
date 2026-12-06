@@ -1,3 +1,5 @@
+from html import escape
+
 from aiogram import F, Router
 from aiogram.enums import ChatType
 from aiogram.filters import Command, CommandObject
@@ -30,10 +32,10 @@ def _format_destination(item: DestinationInfo) -> str:
     username = f"@{item.username}" if item.username else "بدون نام کاربری"
     topic = f" · Topic ID: {item.message_thread_id}" if item.message_thread_id else ""
     return (
-        f"<b>{item.title}</b>\n"
+        f"<b>{escape(item.title)}</b>\n"
         f"نوع: {kind}\n"
         f"شناسه: <code>{item.chat_id}</code>\n"
-        f"{username}{topic}\n"
+        f"{escape(username)}{escape(topic)}\n"
         f"وضعیت: {status}"
     )
 
@@ -161,6 +163,11 @@ async def chat_shared_handler(
         actor,
         message.chat_shared.chat_id,
     )
+
+
+@router.message(F.text == "لغو")
+async def cancel_destination_selector(message: Message) -> None:
+    await message.answer("عملیات افزودن مقصد لغو شد.", reply_markup=ReplyKeyboardRemove())
 
 
 @router.callback_query(F.data.startswith("destination:toggle:"))

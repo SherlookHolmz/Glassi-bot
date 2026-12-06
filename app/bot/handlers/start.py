@@ -1,3 +1,5 @@
+from html import escape
+
 from aiogram import F, Router
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, Message
@@ -12,8 +14,8 @@ router = Router(name="start")
 def welcome_text(actor: UserIdentity) -> str:
     label = "مالک" if actor.role == UserRole.OWNER else "مدیر"
     return (
-        f"سلام {actor.first_name or 'دوست من'}! 👋\n"
-        f"به **Glassi Bot** خوش آمدی.\n"
+        f"سلام {escape(actor.first_name or 'دوست من')}! 👋\n"
+        f"به <b>Glassi Bot</b> خوش آمدی.\n"
         f"نقش شما: {label}\n\n"
         "از منوی زیر برای مدیریت مقصدهای انتشار استفاده کن."
     )
@@ -42,7 +44,7 @@ async def start_handler(message: Message, actor: UserIdentity) -> None:
     await message.answer(
         welcome_text(actor),
         reply_markup=main_menu(actor),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 

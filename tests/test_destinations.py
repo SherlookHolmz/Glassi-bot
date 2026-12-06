@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 from aiogram.enums import ChatMemberStatus, ChatType
 
 from app.services.destinations import DestinationError, DestinationService
@@ -129,7 +130,7 @@ async def test_bot_membership_removal_deactivates_all_chat_topics(destination_co
 @pytest.mark.asyncio
 async def test_invalid_database_owner_reference_is_rejected(database):
     service = DestinationService(database.sessions)
-    with pytest.raises(Exception):
+    with pytest.raises(IntegrityError):
         await service.add_chat(
             FakeBot(), added_by_user_id=999999, chat_id=-100123456
         )

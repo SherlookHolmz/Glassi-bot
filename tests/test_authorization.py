@@ -6,11 +6,12 @@ from app.bot.middlewares.authorization import AuthorizationMiddleware
 from app.services.users import UserService
 
 
-def private_message(user_id: int) -> Message:
+def make_message(user_id: int, chat_type: ChatType = ChatType.PRIVATE) -> Message:
+    chat_id = user_id if chat_type == ChatType.PRIVATE else -100123
     return Message.model_construct(
         message_id=1,
         date=None,
-        chat=Chat(id=user_id, type=ChatType.PRIVATE),
+        chat=Chat(id=chat_id, type=chat_type),
         from_user=User(id=user_id, is_bot=False, first_name="Test user", username="tester"),
     )
 
@@ -19,7 +20,7 @@ def private_message(user_id: int) -> Message:
 async def test_middleware_passes_active_owner_to_handler(database):
     owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
     middleware = AuthorizationMiddleware(database.sessions)
-    event = private_message(101)
+    event = make_message(101)
     called = {}
 
     async def handler(_event, data):
@@ -32,15 +33,15 @@ async def test_middleware_passes_active_owner_to_handler(database):
 
 
 @pytest.mark.asyncio
-async def test_middleware_blocks_unknown_user(database):
+async def test_middleware_blocks_unknown_user(database, monkeypatch):
     middleware = AuthorizationMiddleware(database.sessions)
-    event = private_message(202)
+    event = make_message(202)
     sent = []
 
-    async def answer(text):
+    async def answer(_message, text, **_kwargs):
         sent.append(text)
 
-    event.answer = answer
+    monkeypatch.setattr(Message, "answer", answer)
 
     async def handler(*_args, **_kwargs):
         pytest.fail("Unauthorized user must not reach a handler")
@@ -51,17 +52,16 @@ async def test_middleware_blocks_unknown_user(database):
 
 
 @pytest.mark.asyncio
-async def test_middleware_blocks_non_private_message(database):
+async def test_middleware_blocks_non_private_message(database, monkeypatch):
     middleware = AuthorizationMiddleware(database.sessions)
     await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
-    event = private_message(101)
-    event.chat = Chat(id=-100123, type=ChatType.SUPERGROUP)
+    event = make_message(101, ChatType.SUPERGROUP)
     sent = []
 
-    async def answer(text):
+    async def answer(_message, text, **_kwargs):
         sent.append(text)
 
-    event.answer = answer
+    monkeypatch.setattr(Message, "answer", answer)
 
     async def handler(*_args, **_kwargs):
         pytest.fail("Group messages must not enter private management handlers")
