@@ -13,7 +13,11 @@ async def _noop_async(*_args, **_kwargs):
 
 
 def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
-    settings = Settings(_env_file=None, telegram_bot_token="local-test-token", owner_telegram_id=101)
+    settings = Settings(
+        _env_file=None,
+        telegram_bot_token="local-test-token",
+        owner_telegram_id=101,
+    )
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
 
     main_module.main(["--check-config"])
