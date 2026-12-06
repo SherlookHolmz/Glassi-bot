@@ -1,6 +1,6 @@
 from aiogram import Dispatcher
 
-from app.bot.handlers import admins, destinations, membership, start
+from app.bot.handlers import admins, destinations, errors, membership, start
 from app.bot.isolation import BoundedEventIsolation
 from app.bot.middlewares.authorization import AuthorizationMiddleware
 from app.bot.storage import SQLAlchemyFSMStorage
@@ -33,5 +33,6 @@ def build_dispatcher(
         admins.router,
         destinations.router,
         membership.router,
+        errors.router,
     )
     return dispatcher
