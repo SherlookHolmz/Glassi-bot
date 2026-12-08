@@ -24,9 +24,7 @@ _DURATION_RE = re.compile(r"(\d+)\s*(دقیقه|ساعت|روز|هفته|ماه)
 
 
 def _parse_raffle_duration(raw: str) -> int | None:
-    normalized = raw.translate(
-        str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-    )
+    normalized = raw.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
     matches = list(_DURATION_RE.finditer(normalized))
     if not matches or re.search(r"[^\s،,;+و]", _DURATION_RE.sub("", normalized)):
         return None
@@ -94,10 +92,7 @@ async def receive_raffle_prize(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(raffle_prize=prize)
     await state.set_state(RaffleStates.waiting_duration)
-    await message.answer(
-        "⏳ قرعه‌کشی چند وقت دیگر تمام شود؟\n"
-        "مثال: ۲ ساعت، ۳ روز، ۱ هفته یا ۱ ماه."
-    )
+    await message.answer("⏳ قرعه‌کشی چند وقت دیگر تمام شود؟\nمثال: ۲ ساعت، ۳ روز، ۱ هفته یا ۱ ماه.")
 
 
 @router.message(RaffleStates.waiting_duration, F.text)
@@ -109,9 +104,7 @@ async def receive_raffle_duration(
 ) -> None:
     seconds = _parse_raffle_duration(message.text or "")
     if seconds is None:
-        await message.answer(
-            "زمان معتبر نیست. حداقل یک دقیقه و حداکثر یک سال؛ مثال: ۲ روز ۳ ساعت."
-        )
+        await message.answer("زمان معتبر نیست. حداقل یک دقیقه و حداکثر یک سال؛ مثال: ۲ روز ۳ ساعت.")
         return
     data = await state.get_data()
     channel_id = data.get("raffle_channel_id")
@@ -136,9 +129,7 @@ async def receive_raffle_duration(
         )
         join_url = f"https://t.me/{bot_info.username}?start=raffle_{raffle_id}"
         keyboard = InlineKeyboardMarkup(
-            inline_keyboard=[
-                [InlineKeyboardButton(text="🎰 شرکت در قرعه‌کشی", url=join_url)]
-            ]
+            inline_keyboard=[[InlineKeyboardButton(text="🎰 شرکت در قرعه‌کشی", url=join_url)]]
         )
         post = await message.bot.send_message(
             chat_id=channel_id,
