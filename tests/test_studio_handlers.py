@@ -143,7 +143,7 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     layout_callback = FakeCallback(f"studio:quick:layout:2:{draft.id}")
     await studio.quick_buttons_layout(layout_callback, state)
     assert "سبز" in layout_callback.message.edits[-1][0]
-    assert "۲ دکمه" in layout_callback.message.edits[-1][0]
+    assert "2 دکمه" in layout_callback.message.edits[-1][0]
 
     confirm_callback = FakeCallback(f"studio:quick:confirm:{draft.id}")
     await studio.quick_buttons_confirm(confirm_callback, owner, service, state)
