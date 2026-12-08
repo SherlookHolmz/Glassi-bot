@@ -178,3 +178,43 @@ async def test_interrupted_scheduled_job_returns_to_pending(database):
     async with database.sessions() as session:
         row = await session.get(ScheduledPublish, scheduled.id)
         assert row.status == "pending"
+
+
+
+@pytest.mark.asyncio
+async def test_due_schedule_records_publish_failure(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    studio = MessageStudioService(database.sessions)
+    destinations = DestinationService(database.sessions)
+    publishing = PublishingService(database.sessions)
+
+    async def fail_publish(*_args, **_kwargs):
+        raise RuntimeError("simulated publish failure")
+
+    publishing.publish_draft = fail_publish
+    scheduler = ScheduledPublishService(database.sessions, publishing)
+    draft = await studio.create_draft(owner, title="Failure")
+    await studio.set_text(owner, draft.id, "Content")
+    destination = await destinations.add_chat(
+        FakeBot(),
+        added_by_user_id=owner.id,
+        chat_id=-100123456789,
+    )
+    scheduled = await scheduler.schedule(
+        owner,
+        draft_id=draft.id,
+        destination_ids=[destination.id],
+        run_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    async with database.sessions.begin() as session:
+        await session.execute(
+            update(ScheduledPublish)
+            .where(ScheduledPublish.id == scheduled.id)
+            .values(run_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
+
+    assert await scheduler.process_due(object()) == 1
+    async with database.sessions() as session:
+        row = await session.get(ScheduledPublish, scheduled.id)
+        assert row.status == "failed"
+        assert "simulated publish failure" in row.error_message
