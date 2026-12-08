@@ -598,6 +598,7 @@ def test_schedule_delay_parser_supports_persian_units_and_limits():
     assert studio._parse_schedule_delay("۲ روز ۳ ساعت ۲۰ دقیقه") == (
         2 * 86400 + 3 * 3600 + 20 * 60
     )
+    assert studio._parse_schedule_delay("۲ روز و ۳ ساعت") == 2 * 86400 + 3 * 3600
     assert studio._parse_schedule_delay("۱ ماه") == 30 * 86400
     assert studio._parse_schedule_delay("45 ثانیه") == 45
     assert studio._parse_schedule_delay("فردا") is None
