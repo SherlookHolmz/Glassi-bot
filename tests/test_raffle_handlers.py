@@ -94,6 +94,7 @@ async def test_raffle_menu_starts_channel_admin_wizard():
 @pytest.mark.asyncio
 async def test_channel_must_be_admin_with_post_permission():
     state = FakeState()
+    await state.set_state(RaffleStates.waiting_channel)
     bot = FakeBot(status=ChatMemberStatus.MEMBER)
     message = FakeMessage("@test_channel", bot=bot)
 
@@ -150,7 +151,7 @@ async def test_prize_and_duration_create_channel_post():
     assert service.post_id == (12, 765)
     join_url = bot.sent[0]["reply_markup"].inline_keyboard[0][0].url
     assert join_url == "https://t.me/test_glassi_bot?start=raffle_12"
-    assert "زمان پایان" in bot.sent[0]["text"]
+    assert "پایان:" in bot.sent[0]["text"]
 
 
 @pytest.mark.asyncio
