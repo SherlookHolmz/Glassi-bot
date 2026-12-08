@@ -155,6 +155,8 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     assert saved is not None
     assert len(saved.buttons) == 1
     assert len(saved.buttons[0]) == 2
+    assert saved.buttons[0][0].text == "ورود به سایت"
+    assert saved.buttons[0][1].text == "عضویت در کانال"
     assert saved.buttons[0][0].color.value == "green"
     assert state.data["quick_links"] == []
 
@@ -589,3 +591,15 @@ async def test_message_editor_groups_content_and_advanced_options(database):
     assert f"studio:rename:{draft.id}" in options_callbacks
     assert f"studio:tpl_save:{draft.id}" in options_callbacks
     assert f"studio:archive:{draft.id}" in options_callbacks
+
+
+
+def test_schedule_delay_parser_supports_persian_units_and_limits():
+    assert studio._parse_schedule_delay("۲ روز ۳ ساعت ۲۰ دقیقه") == (
+        2 * 86400 + 3 * 3600 + 20 * 60
+    )
+    assert studio._parse_schedule_delay("۱ ماه") == 30 * 86400
+    assert studio._parse_schedule_delay("45 ثانیه") == 45
+    assert studio._parse_schedule_delay("فردا") is None
+    assert studio._parse_schedule_delay("۰ ثانیه") is None
+    assert studio._parse_schedule_delay("۱۳ ماه") is None
