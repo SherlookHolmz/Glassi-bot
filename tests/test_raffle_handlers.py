@@ -221,7 +221,6 @@ async def test_duplicate_raffle_participant_is_rejected():
     assert bot.sent == []
 
 
-
 @pytest.mark.asyncio
 async def test_channel_input_validation_api_error_and_missing_post_permission():
     state = FakeState()
