@@ -34,8 +34,22 @@ async def test_raffle_allows_one_roll_per_user(database):
     assert first is True
     assert duplicate is False
 
+    await service.complete_entry(raffle_id, 202, dice_value=None)
+    retry = await service.claim_entry(
+        raffle_id,
+        telegram_user_id=202,
+        display_name="Participant",
+        username="participant",
+    )
+    assert retry is True
     await service.complete_entry(raffle_id, 202, dice_value=64)
-    await service.complete_entry(raffle_id, 202, dice_value=1)
+    duplicate_after_success = await service.claim_entry(
+        raffle_id,
+        telegram_user_id=202,
+        display_name="Participant",
+        username="participant",
+    )
+    assert duplicate_after_success is False
 
 
 @pytest.mark.asyncio
