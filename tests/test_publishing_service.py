@@ -375,7 +375,7 @@ async def test_batch_idempotency_concurrency_and_replay_after_dest_deactivation(
             actor=owner,
             draft_id=draft.id,
             destination_ids=[dest.id],
-            batch_key="same-batch-0001",
+            batch_key="same-batch-key-0001",
         ),
     )
     assert len(bot.sent_calls) == 1
@@ -390,7 +390,7 @@ async def test_batch_idempotency_concurrency_and_replay_after_dest_deactivation(
         actor=owner,
         draft_id=draft.id,
         destination_ids=[dest.id],
-        batch_key="same-batch-0001",
+        batch_key="same-batch-key-0001",
     )
     assert r3.replayed is True
     assert r3.status == PublishBatchStatus.COMPLETED
