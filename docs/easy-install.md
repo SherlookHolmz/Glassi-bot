@@ -7,7 +7,7 @@ The guided installer supports Ubuntu and Debian hosts running systemd.
 Run this command in the server terminal:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && sudo bash /tmp/glassi-install.sh
+curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && { if [ "$(id -u)" -eq 0 ]; then bash /tmp/glassi-install.sh; else sudo bash /tmp/glassi-install.sh; fi; }
 ```
 
 [Download install.sh](https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh)
@@ -27,7 +27,7 @@ If the default SQLite database already exists, the installer creates a timestamp
 این دستور را در ترمینال سرور اجرا کنید:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && sudo bash /tmp/glassi-install.sh
+curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && { if [ "$(id -u)" -eq 0 ]; then bash /tmp/glassi-install.sh; else sudo bash /tmp/glassi-install.sh; fi; }
 ```
 
 [دانلود مستقیم install.sh](https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh)
