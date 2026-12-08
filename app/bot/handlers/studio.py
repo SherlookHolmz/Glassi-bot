@@ -535,12 +535,17 @@ async def quick_buttons_confirm(
         await callback.answer("چیدمان ذخیره‌شده نامعتبر است.", show_alert=True)
         return
     lines = []
+    color_alias = {"primary": "blue", "success": "green", "danger": "red"}
     for index, url in enumerate(links):
         label = _quick_button_label(url, index)
         if color == "none":
             lines.append(f"{label} | url | {url}")
         else:
-            lines.append(f"{label} | url | {url} | {color}")
+            parsed_color = color_alias.get(color)
+            if parsed_color is None:
+                await callback.answer("رنگ ذخیره‌شده نامعتبر است.", show_alert=True)
+                return
+            lines.append(f"{label} | url | {url} | {parsed_color}")
     raw_rows = []
     for index in range(0, len(lines), per_row):
         raw_rows.append(" ;; ".join(lines[index : index + per_row]))
