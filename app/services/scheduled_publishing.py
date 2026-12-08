@@ -33,6 +33,7 @@ class ScheduledPublishService:
     def __init__(self, sessions: async_sessionmaker, publishing: PublishingService) -> None:
         self._sessions = sessions
         self._publishing = publishing
+        self._studio = MessageStudioService(sessions)
 
     async def schedule(
         self,
@@ -52,12 +53,10 @@ class ScheduledPublishService:
             raise ValidationError("حداقل یک مقصد معتبر انتخاب کن.")
 
         async with self._sessions.begin() as session:
-            draft = await session.scalar(MessageStudioService._draft_query(actor, draft_id))
+            draft = await session.scalar(self._studio._draft_query(actor, draft_id))
             if draft is None:
                 raise ValidationError("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.")
-            from app.services.studio import MessageStudioService as Studio
-
-            draft_info = Studio._to_draft_info(draft)
+            draft_info = self._studio._to_draft_info(draft)
             self._publishing.validate_draft_for_publish(draft_info)
             destinations = list(
                 (
