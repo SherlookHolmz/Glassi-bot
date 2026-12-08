@@ -125,7 +125,7 @@ class RaffleService:
                 now = datetime.now(UTC).replace(tzinfo=None)
                 raffle = await session.scalar(
                     select(Raffle)
-                    .where(Raffle.status == "open", Raffle.closes_at <= now)
+                    .where(Raffle.status.in_({"open", "closing"}), Raffle.closes_at <= now)
                     .order_by(Raffle.closes_at, Raffle.id)
                     .limit(1)
                 )
@@ -133,7 +133,7 @@ class RaffleService:
                     break
                 claim = await session.execute(
                     update(Raffle)
-                    .where(Raffle.id == raffle.id, Raffle.status == "open")
+                    .where(Raffle.id == raffle.id, Raffle.status.in_({"open", "closing"}))
                     .values(status="closing")
                 )
                 if claim.rowcount != 1:
@@ -159,7 +159,6 @@ class RaffleService:
                 winner_display_name = winner.display_name if winner is not None else None
                 raffle = await session.get(Raffle, raffle_id)
                 if raffle is not None:
-                    raffle.status = "completed"
                     raffle.winner_user_id = winner_user_id
                     raffle.winner_display_name = winner_display_name
                 participant_count = len(
@@ -191,5 +190,14 @@ class RaffleService:
                 await bot.send_message(channel_id, announcement, parse_mode="HTML")
             except TelegramAPIError:
                 logger.exception("Could not announce raffle result: raffle_id=%s", raffle_id)
+                async with self._sessions.begin() as session:
+                    raffle = await session.get(Raffle, raffle_id)
+                    if raffle is not None:
+                        raffle.status = "failed"
+            else:
+                async with self._sessions.begin() as session:
+                    raffle = await session.get(Raffle, raffle_id)
+                    if raffle is not None:
+                        raffle.status = "completed"
             closed += 1
         return closed
