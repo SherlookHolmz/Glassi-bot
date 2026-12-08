@@ -1,53 +1,54 @@
-# نصب آسان Glassi Bot
+# Easy installation / نصب آسان
 
-این نصب‌کننده برای افراد غیرمتخصص طراحی شده است. روی Ubuntu و Debian دارای systemd کار می‌کند و همه مراحل نصب را خودکار انجام می‌دهد.
+## English
 
-## دستور نصب
+The guided installer supports Ubuntu and Debian hosts running systemd.
 
-در ترمینال سرور، این دستور را اجرا کنید:
+Run this command in the server terminal:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && sudo bash /tmp/glassi-install.sh
 ```
 
-اگر دستور `curl` روی سرور نصب نیست، ابتدا آن را با مدیر بسته سیستم نصب کنید.
+[Download install.sh](https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh)
 
-## اطلاعاتی که از کاربر پرسیده می‌شود
+The installer prompts for only:
+1. The Telegram bot token from [@BotFather](https://t.me/BotFather). Input is hidden.
+2. The owner's numeric Telegram user ID from [@userinfobot](https://t.me/userinfobot).
 
-1. توکن ربات که از `@BotFather` گرفته می‌شود (هنگام تایپ نمایش داده نمی‌شود).
-2. شناسه عددی تلگرام مالک که از `@userinfobot` دریافت می‌شود.
+It generates the Fernet key, installs dependencies, creates an isolated system account and directories, writes a protected environment file, applies Alembic migrations, installs the systemd unit, and starts the bot.
 
-کلید Fernet به‌صورت خودکار تولید می‌شود. کاربر نیازی به ساخت یا ویرایش فایل تنظیمات ندارد.
+If the default SQLite database already exists, the installer creates a timestamped backup under `/var/lib/glassi-bot/backups/` before applying migrations.
 
-## کارهایی که نصب‌کننده انجام می‌دهد
+## فارسی
 
-- بررسی سیستم‌عامل و systemd
-- نصب پیش‌نیازهای لازم در صورت نیاز
-- ساخت کاربر سیستمی محدود برای ربات
-- دریافت کد پروژه و نصب وابستگی‌های Python
-- ایجاد تنظیمات محرمانه با مجوز محدود
-- اجرای migration دیتابیس SQLite
-- نصب و فعال‌سازی سرویس systemd
-- نمایش نتیجه و فرمان‌های ساده مدیریت
+نصب‌کننده تعاملی برای Ubuntu و Debian دارای systemd آماده شده است.
 
-## ایمنی و محدودیت‌ها
-
-- فقط Ubuntu و Debian دارای systemd پشتیبانی می‌شوند.
-- نصب در مسیرهای جداگانه `/opt/glassi-bot` و `/var/lib/glassi-bot` انجام می‌شود.
-- هیچ پورت ورودی باز نمی‌شود؛ ربات از Telegram Long Polling استفاده می‌کند.
-- Apache، Nginx، MySQL، قوانین فایروال و سرویس‌های دیگر عمداً تغییر داده نمی‌شوند.
-- اگر مسیر نصب یا سرویس هم‌نام متعلق به برنامه دیگری باشد، نصب‌کننده متوقف می‌شود.
-- اجرای دوباره نصب‌کننده، در صورت وجود فایل تنظیمات، توکن و کلید قبلی را حفظ می‌کند.
-- برای جلوگیری از حذف داده، نصب‌کننده دیتابیس و فایل‌های داده را پاک نمی‌کند.
-- این نسخه فقط نصب تازه/به‌روزرسانی کنترل‌شده روی Ubuntu/Debian را هدف می‌گیرد؛ ارتقای نسخه باید با بکاپ و تست جداگانه انجام شود.
-
-## مدیریت ساده پس از نصب
+این دستور را در ترمینال سرور اجرا کنید:
 
 ```bash
-sudo systemctl status glassi-bot
-sudo journalctl -u glassi-bot -f
-sudo systemctl restart glassi-bot
-sudo systemctl stop glassi-bot
+curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && sudo bash /tmp/glassi-install.sh
 ```
 
-پس از نصب، کاربر در تلگرام به ربات پیام `/start` می‌دهد.
+[دانلود مستقیم install.sh](https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh)
+
+نصب‌کننده فقط دو مورد می‌پرسد:
+1. توکن ربات از [@BotFather](https://t.me/BotFather)؛ هنگام تایپ مخفی است.
+2. شناسه عددی مالک از [@userinfobot](https://t.me/userinfobot).
+
+کلید Fernet را خودش می‌سازد، وابستگی‌ها را نصب می‌کند، کاربر و مسیرهای مجزا می‌سازد، فایل تنظیمات محرمانه را با دسترسی محدود ذخیره می‌کند، migrationهای دیتابیس را اجرا می‌کند و سرویس systemd را فعال می‌کند.
+
+اگر دیتابیس SQLite پیش‌فرض از قبل وجود داشته باشد، قبل از migration یک نسخه پشتیبان زمان‌دار در مسیر `/var/lib/glassi-bot/backups/` ذخیره می‌شود.
+
+## Safety / نکات ایمنی
+
+- No public inbound port, domain, webhook, or reverse proxy is required.
+- Apache, Nginx, MySQL, firewall rules, and unrelated services are not intentionally modified.
+- The installer refuses to proceed if the Glassi Bot service is already running.
+- An existing environment file is preserved rather than overwritten.
+- The installer is still under review. Test it on a disposable host before using it on a production server.
+- پورت ورودی، دامنه، وب‌هوک یا reverse proxy لازم نیست.
+- سرویس‌های نامرتبط سرور عمداً تغییر داده نمی‌شوند.
+- اگر سرویس Glassi Bot از قبل در حال اجرا باشد، نصب‌کننده متوقف می‌شود.
+- فایل تنظیمات قبلی بازنویسی نمی‌شود.
+- این نسخه هنوز در حال بررسی است؛ ابتدا روی سرور آزمایشی امتحان کنید.
