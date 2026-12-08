@@ -26,6 +26,15 @@ class FakeState:
         return dict(self.data)
 
 
+class FakeCallback:
+    def __init__(self):
+        self.message = FakeMessage()
+        self.answers = []
+
+    async def answer(self, *args, **kwargs):
+        self.answers.append((args, kwargs))
+
+
 class FakeMessage:
     def __init__(self, text=None, *, bot=None, from_user=None):
         self.text = text
@@ -73,18 +82,10 @@ class FakeBot:
 @pytest.mark.asyncio
 async def test_raffle_menu_starts_channel_admin_wizard():
     state = FakeState()
-    callback = SimpleNamespace(
-        message=FakeMessage(),
-        answers=[],
-        answer=lambda *args, **kwargs: _record(callback.answers, args, kwargs),
-    )
+    callback = FakeCallback()
     await raffles.raffle_menu_callback(callback, state)
     assert state.state == RaffleStates.waiting_channel
     assert "ادمین" in callback.message.responses[0][0]
-
-
-def _record(target, args, kwargs):
-    target.append((args, kwargs))
 
 
 @pytest.mark.asyncio
