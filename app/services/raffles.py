@@ -182,8 +182,8 @@ class RaffleService:
                 announcement = (
                     f"🎉 <b>برنده قرعه‌کشی مشخص شد!</b>\n"
                     f"جایزه: {prize}\n"
-                    f"برنده: <b>{escape(winner.display_name)}</b>\n"
-                    f"شناسه تلگرام: <code>{winner.telegram_user_id}</code>\n"
+                    f"برنده: <b>{escape(winner_display_name or '')}</b>\n"
+                    f"شناسه تلگرام: <code>{winner_user_id}</code>\n"
                     f"شرکت‌کنندگان: {participant_count}"
                 )
             try:
