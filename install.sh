@@ -47,6 +47,8 @@ printf 'به وب‌سرور، پورت‌های ۸۰/۴۴۳، فایروال ی
 
 need_cmd id
 need_cmd grep
+need_cmd getent
+need_cmd groupadd
 
 if [[ ! -r /etc/os-release ]]; then die "تشخیص سیستم‌عامل ممکن نیست."; fi
 . /etc/os-release
@@ -85,10 +87,14 @@ else
   ok "Python و محیط مجازی آماده‌اند."
 fi
 
+if ! getent group "$SERVICE_GROUP" >/dev/null 2>&1; then
+  groupadd --system "$SERVICE_GROUP"
+fi
 if ! id "$SERVICE_USER" >/dev/null 2>&1; then
-  useradd --system --home-dir "$DATA_DIR" --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
+  useradd --system --gid "$SERVICE_GROUP" --home-dir "$DATA_DIR" --no-create-home --shell /usr/sbin/nologin "$SERVICE_USER"
   ok "کاربر محدود و اختصاصی ساخته شد."
 else
+  id -nG "$SERVICE_USER" | tr " " "\\n" | grep -qx "$SERVICE_GROUP" || usermod -a -G "$SERVICE_GROUP" "$SERVICE_USER"
   ok "کاربر اختصاصی از قبل وجود دارد."
 fi
 
