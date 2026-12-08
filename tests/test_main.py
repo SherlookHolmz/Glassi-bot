@@ -215,12 +215,22 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
             events.append("publish-recovery")
             return 0
 
+        async def recover_interrupted(self):
+            return 0
+
+        async def process_due(self, _bot):
+            return 0
+
     class FakeDispatcher:
         def __init__(self):
             self.stop_event = asyncio.Event()
 
         def __getitem__(self, key):
-            if key == "publishing_service":
+            if key in {
+                "publishing_service",
+                "scheduled_publish_service",
+                "raffle_service",
+            }:
                 return FakePublishingService()
             raise KeyError(key)
 
@@ -309,9 +319,19 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
         async def recover_interrupted_sends(self):
             return 0
 
+        async def recover_interrupted(self):
+            return 0
+
+        async def process_due(self, _bot):
+            return 0
+
     class FakeDispatcher:
         def __getitem__(self, key):
-            if key == "publishing_service":
+            if key in {
+                "publishing_service",
+                "scheduled_publish_service",
+                "raffle_service",
+            }:
                 return FakePublishingService()
             raise KeyError(key)
 
