@@ -1,0 +1,14 @@
+from aiogram.fsm.state import State, StatesGroup
+
+
+class MessageStudioStates(StatesGroup):
+    editing_hub = State()
+    waiting_title = State()
+    waiting_text = State()
+    waiting_buttons = State()
+    waiting_media = State()
+    selecting_destinations = State()
+    waiting_template_save_title = State()
+    waiting_template_title = State()
+    waiting_template_text = State()
+    waiting_template_buttons = State()

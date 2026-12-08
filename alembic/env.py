@@ -11,8 +11,8 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlalchemy.pool import NullPool
 
+import app.db.models  # noqa: F401 - register all model metadata
 from app.db.base import Base
-from app.db.models import FsmRecord  # noqa: F401 - register model metadata
 
 config = context.config
 if config.config_file_name is not None:
