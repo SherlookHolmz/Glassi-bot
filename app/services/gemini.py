@@ -26,9 +26,7 @@ class GeminiService:
 
     def __init__(self, settings: Settings) -> None:
         self._api_key = (
-            settings.gemini_api_key.get_secret_value().strip()
-            if settings.gemini_api_key
-            else ""
+            settings.gemini_api_key.get_secret_value().strip() if settings.gemini_api_key else ""
         )
 
     @property
