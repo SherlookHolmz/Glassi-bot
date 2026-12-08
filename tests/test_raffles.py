@@ -115,7 +115,6 @@ def test_slot_machine_matching_reel_values_are_winning():
     assert set(WINNING_SLOT_VALUES) == {1, 22, 43, 64}
 
 
-
 @pytest.mark.asyncio
 async def test_raffle_validation_and_failed_state(database):
     owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
