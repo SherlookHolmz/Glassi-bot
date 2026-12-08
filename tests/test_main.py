@@ -86,6 +86,10 @@ async def test_application_starts_recovers_batches_before_polling_and_closes_res
         def __getitem__(self, key):
             if key == "publishing_service":
                 return FakePublishingService()
+            if key == "scheduled_publish_service":
+                return FakePublishingService()
+            if key == "raffle_service":
+                return FakePublishingService()
             raise KeyError(key)
 
         async def start_polling(self, *_args, **kwargs):
