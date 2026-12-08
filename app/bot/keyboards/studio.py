@@ -234,8 +234,16 @@ def destination_picker_keyboard(
         rows.append(
             [
                 InlineKeyboardButton(
-                    text=f"🚀 تایید و انتشار در {len(selected_ids)} مقصد",
+                    text=f"🚀 انتشار فوری در {len(selected_ids)} مقصد",
                     callback_data=f"studio:publish_exec:{draft_id}:{batch_token}",
+                )
+            ]
+        )
+        rows.append(
+            [
+                InlineKeyboardButton(
+                    text=f"🕒 زمان‌بندی برای {len(selected_ids)} مقصد",
+                    callback_data=f"studio:schedule:{draft_id}:{batch_token}",
                 )
             ]
         )
