@@ -14,11 +14,7 @@ from app.bot.keyboards.studio import (
 
 
 def _callbacks(markup):
-    return [
-        button.callback_data
-        for row in markup.inline_keyboard
-        for button in row
-    ]
+    return [button.callback_data for row in markup.inline_keyboard for button in row]
 
 
 def test_studio_entry_keyboard_handles_recent_published_and_corrupt_drafts():
