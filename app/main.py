@@ -165,6 +165,7 @@ def main(argv: Sequence[str] | None = None) -> None:
                     "database_driver": settings.database_url.split(":", 1)[0],
                     "bot_token_configured": settings.has_bot_token,
                     "owner_id_configured": settings.has_owner_id,
+                    "gemini_configured": settings.has_gemini_api_key,
                     "web_enabled": settings.web_enabled,
                 },
                 ensure_ascii=False,
