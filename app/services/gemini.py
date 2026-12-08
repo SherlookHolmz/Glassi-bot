@@ -105,7 +105,11 @@ class GeminiService:
             f"Visual brief:\n{instruction}"
         )
         result = await self._generate(self.IMAGE_MODEL, prompt, image=True)
-        parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        candidates = result.get("candidates")
+        if not isinstance(candidates, list) or not candidates or not isinstance(candidates[0], dict):
+            raise GeminiError("Gemini پاسخی برای ساخت تصویر تولید نکرد.")
+        content = candidates[0].get("content")
+        parts = content.get("parts", []) if isinstance(content, dict) else []
         for part in parts:
             if not isinstance(part, dict):
                 continue
@@ -120,7 +124,7 @@ class GeminiService:
                 data = base64.b64decode(encoded, validate=True)
             except (ValueError, binascii.Error) as exc:
                 raise GeminiError("فایل تصویری تولیدشده قابل خواندن نیست.") from exc
-            if not data or len(data) > 15 * 1024 * 1024:
+            if not data or len(data) > 10 * 1024 * 1024:
                 raise GeminiError("حجم تصویر تولیدشده نامعتبر یا بیش از حد مجاز است.")
             return GeneratedImage(data=data, mime_type=mime_type)
         raise GeminiError("Gemini تصویری برنگرداند؛ دوباره با توضیح دقیق‌تر تلاش کن.")
