@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.db.models import Raffle, RaffleEntry
 
 logger = logging.getLogger(__name__)
+WINNING_SLOT_VALUES = (1, 22, 43, 64)
 
 
 class RaffleError(ValueError):
@@ -165,7 +166,7 @@ class RaffleService:
                             select(RaffleEntry).where(
                                 RaffleEntry.raffle_id == raffle_id,
                                 RaffleEntry.status == "completed",
-                                RaffleEntry.dice_value == 64,
+                                RaffleEntry.dice_value.in_(WINNING_SLOT_VALUES),
                             )
                         )
                     ).all()
