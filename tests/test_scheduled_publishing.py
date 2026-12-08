@@ -180,7 +180,6 @@ async def test_interrupted_scheduled_job_returns_to_pending(database):
         assert row.status == "pending"
 
 
-
 @pytest.mark.asyncio
 async def test_due_schedule_records_publish_failure(database):
     owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
