@@ -161,11 +161,7 @@ class ScheduledPublishService:
                     final_status = "partial"
                 else:
                     final_status = "failed"
-                error = (
-                    None
-                    if final_status == "completed"
-                    else f"نتیجه انتشار: {status}"
-                )
+                error = None if final_status == "completed" else f"نتیجه انتشار: {status}"
             except Exception as exc:
                 logger.exception("Scheduled publish failed: job_id=%s", job_id)
                 final_status = "failed"
