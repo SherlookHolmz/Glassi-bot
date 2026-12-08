@@ -40,9 +40,7 @@ def upgrade() -> None:
             "status IN ('open', 'closing', 'completed', 'failed')",
             name="ck_raffles_status",
         ),
-        sa.ForeignKeyConstraint(
-            ["created_by_user_id"], ["user_accounts.id"], ondelete="RESTRICT"
-        ),
+        sa.ForeignKeyConstraint(["created_by_user_id"], ["user_accounts.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
     )
     op.create_index("ix_raffles_due", "raffles", ["status", "closes_at"], unique=False)
