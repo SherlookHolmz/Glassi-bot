@@ -97,7 +97,6 @@ async def test_schedule_rejects_past_time_and_inactive_destination(database):
         )
 
 
-
 @pytest.mark.asyncio
 async def test_due_schedule_publishes_once_and_marks_completed(database):
     owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
