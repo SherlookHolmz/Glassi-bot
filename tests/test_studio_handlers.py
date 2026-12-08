@@ -331,9 +331,7 @@ async def test_studio_draft_text_buttons_and_archive_handler_flow(database):
     assert await state.get_state() == MessageStudioStates.waiting_text.state
 
     await studio.receive_text_handler(FakeMessage("<b>متن معتبر</b>"), owner, service, state)
-    await studio.manage_buttons_callback(
-        FakeCallback(f"studio:buttons:{draft_id}"), owner, service
-    )
+    await studio.manage_buttons_callback(FakeCallback(f"studio:buttons:{draft_id}"), owner, service)
     await studio.prompt_buttons_callback(
         FakeCallback(f"studio:buttons_input:{draft_id}"), owner, service, state
     )
@@ -380,9 +378,7 @@ async def test_studio_media_template_and_preview_handler_flows(database):
     draft = await service.create_draft(owner, title="قالب اولیه")
     await service.set_text(owner, draft.id, "<b>متن قالب</b>")
 
-    await studio.manage_media_callback(
-        FakeCallback(f"studio:media:{draft.id}"), owner, service
-    )
+    await studio.manage_media_callback(FakeCallback(f"studio:media:{draft.id}"), owner, service)
     await studio.prompt_media_callback(
         FakeCallback(f"studio:media_input:{draft.id}"), owner, service, state
     )
@@ -412,9 +408,7 @@ async def test_studio_media_template_and_preview_handler_flows(database):
     assert len(templates) == 1
     template_id = templates[0].id
 
-    await studio.list_templates_callback(
-        FakeCallback("studio:tpl_list:0"), owner, service
-    )
+    await studio.list_templates_callback(FakeCallback("studio:tpl_list:0"), owner, service)
     await studio.open_template_callback(
         FakeCallback(f"studio:tpl_open:{template_id}"), owner, service, state
     )
