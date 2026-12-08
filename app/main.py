@@ -67,6 +67,12 @@ async def run_application(settings: Settings) -> None:
         # Recover interrupted publish batches before accepting new Telegram updates.
         # This is intentionally a single startup pass in the single-process runtime.
         recovered_batches = await dispatcher["publishing_service"].recover_interrupted_sends()
+        recovered_schedules = await dispatcher["scheduled_publish_service"].recover_interrupted()
+        if recovered_schedules:
+            logger.warning(
+                "Recovered interrupted scheduled publishes: count=%s",
+                recovered_schedules,
+            )
         if recovered_batches:
             logger.warning(
                 "Recovered interrupted publish batches: count=%s",
