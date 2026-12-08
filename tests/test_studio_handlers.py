@@ -300,3 +300,160 @@ async def test_legacy_two_arg_start_and_home_signatures_still_work():
     cancel_msg = FakeMessage("/cancel")
     await start.cancel_handler(cancel_msg, owner, state)
     assert await state.get_state() is None
+
+
+@pytest.mark.asyncio
+async def test_studio_draft_text_buttons_and_archive_handler_flow(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    service = MessageStudioService(database.sessions)
+    state = FakeState()
+
+    entry = FakeMessage()
+    await studio.studio_command(entry, owner, service, state)
+    assert entry.responses and "استودیو" in entry.responses[0][0]
+
+    await studio.create_draft_callback(FakeCallback("studio:new:none"), owner, service, state)
+    draft_id = state.data["draft_id"]
+
+    await studio.prompt_rename_callback(
+        FakeCallback(f"studio:rename:{draft_id}"), owner, service, state
+    )
+    await studio.receive_title_handler(FakeMessage("پیام آزمایشی"), owner, service, state)
+    renamed = await service.get_draft(owner, draft_id)
+    assert renamed is not None and renamed.title == "پیام آزمایشی"
+
+    await studio.prompt_text_callback(
+        FakeCallback(f"studio:edit_text:{draft_id}"), owner, service, state
+    )
+    invalid = FakeMessage("<script>blocked</script>")
+    await studio.receive_text_handler(invalid, owner, service, state)
+    assert invalid.responses and "غیرمجاز" in invalid.responses[0][0]
+    assert await state.get_state() == MessageStudioStates.waiting_text.state
+
+    await studio.receive_text_handler(FakeMessage("<b>متن معتبر</b>"), owner, service, state)
+    await studio.manage_buttons_callback(
+        FakeCallback(f"studio:buttons:{draft_id}"), owner, service
+    )
+    await studio.prompt_buttons_callback(
+        FakeCallback(f"studio:buttons_input:{draft_id}"), owner, service, state
+    )
+    await studio.receive_buttons_handler(
+        FakeMessage("وب‌سایت | url | https://example.com\nکانال | channel | @mychannel"),
+        owner,
+        service,
+        state,
+    )
+    current = await service.get_draft(owner, draft_id)
+    assert current is not None and len(current.buttons) == 2
+
+    await studio.move_button_row_callback(
+        FakeCallback(f"studio:btn_mv:{draft_id}:1:-1"), owner, service
+    )
+    await studio.delete_button_row_callback(
+        FakeCallback(f"studio:btn_del:{draft_id}:0"), owner, service
+    )
+    await studio.clear_buttons_callback(
+        FakeCallback(f"studio:btn_clear:{draft_id}"), owner, service
+    )
+    current = await service.get_draft(owner, draft_id)
+    assert current is not None and current.buttons == []
+
+    await studio.toggle_silent_callback(
+        FakeCallback(f"studio:opt:silent:{draft_id}"), owner, service, state
+    )
+    current = await service.get_draft(owner, draft_id)
+    assert current is not None and current.disable_notification is True
+
+    await studio.archive_draft_callback(
+        FakeCallback(f"studio:archive:{draft_id}"), owner, service, state
+    )
+    assert await service.get_draft(owner, draft_id) is None
+
+
+@pytest.mark.asyncio
+async def test_studio_media_template_and_preview_handler_flows(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    service = MessageStudioService(database.sessions)
+    publishing = PublishingService(database.sessions)
+    state = FakeState()
+
+    draft = await service.create_draft(owner, title="قالب اولیه")
+    await service.set_text(owner, draft.id, "<b>متن قالب</b>")
+
+    await studio.manage_media_callback(
+        FakeCallback(f"studio:media:{draft.id}"), owner, service
+    )
+    await studio.prompt_media_callback(
+        FakeCallback(f"studio:media_input:{draft.id}"), owner, service, state
+    )
+    photo = FakeMessage(photo=[SimpleNamespace(file_id="photo-1", file_unique_id="unique-1")])
+    await studio.receive_media_handler(photo, owner, service, state)
+    assert "رسانه ثبت شد" in photo.responses[0][0]
+
+    video = FakeMessage()
+    video.video = SimpleNamespace(file_id="video-1", file_unique_id="unique-video-1")
+    await studio.receive_media_handler(video, owner, service, state)
+    saved_media = await service.get_draft(owner, draft.id)
+    assert saved_media is not None and len(saved_media.media) == 2
+
+    await studio.clear_media_callback(
+        FakeCallback(f"studio:media_clear:{draft.id}"), owner, service
+    )
+    cleared = await service.get_draft(owner, draft.id)
+    assert cleared is not None and cleared.media == []
+
+    await studio.prompt_save_template_callback(
+        FakeCallback(f"studio:tpl_save:{draft.id}"), owner, service, state
+    )
+    await studio.receive_save_template_title_handler(
+        FakeMessage("قالب شخصی"), owner, service, state
+    )
+    templates = await service.list_templates(owner)
+    assert len(templates) == 1
+    template_id = templates[0].id
+
+    await studio.list_templates_callback(
+        FakeCallback("studio:tpl_list:0"), owner, service
+    )
+    await studio.open_template_callback(
+        FakeCallback(f"studio:tpl_open:{template_id}"), owner, service, state
+    )
+    await studio.prompt_template_rename_callback(
+        FakeCallback(f"studio:tpl_rename:{template_id}"), owner, service, state
+    )
+    await studio.receive_template_title_handler(
+        FakeMessage("قالب تغییرنام‌یافته"), owner, service, state
+    )
+    await studio.prompt_template_text_callback(
+        FakeCallback(f"studio:tpl_edit_text:{template_id}"), owner, service, state
+    )
+    await studio.receive_template_text_handler(
+        FakeMessage("<b>متن ویرایش‌شده</b>"), owner, service, state
+    )
+    await studio.prompt_template_buttons_callback(
+        FakeCallback(f"studio:tpl_edit_btns:{template_id}"), owner, service, state
+    )
+    await studio.receive_template_buttons_handler(
+        FakeMessage("وب‌سایت | url | https://example.org"), owner, service, state
+    )
+
+    target = await service.create_draft(owner, title="مقصد قالب")
+    await studio.apply_template_callback(
+        FakeCallback(f"studio:tpl_apply:{target.id}:{template_id}"),
+        owner,
+        service,
+        state,
+    )
+    applied = await service.get_draft(owner, target.id)
+    assert applied is not None
+    assert applied.text_html == "<b>متن ویرایش‌شده</b>"
+    assert len(applied.buttons) == 1
+
+    preview_callback = FakeCallback(f"studio:preview:{target.id}", bot=FakeVerifyBot())
+    await studio.preview_callback(preview_callback, owner, service, publishing, state)
+    assert any("پیش‌نمایش" in str(answer[0]) for answer in preview_callback.answers)
+
+    await studio.delete_template_callback(
+        FakeCallback(f"studio:tpl_del:{template_id}"), owner, service, state
+    )
+    assert await service.get_template(owner, template_id) is None
