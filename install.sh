@@ -73,6 +73,12 @@ t() {
     fa:owner_prompt) printf '%s' "شناسه عددی تلگرام مالک (از @userinfobot): " ;;
     en:owner_invalid) printf '%s' "Enter a numeric Telegram user ID (5–15 digits)." ;;
     fa:owner_invalid) printf '%s' "شناسه تلگرام باید عددی و بین ۵ تا ۱۵ رقم باشد." ;;
+    en:gemini_prompt) printf '%s' "Google Gemini API key (input hidden; leave blank to configure later): " ;;
+    fa:gemini_prompt) printf '%s' "کلید API جمنای گوگل (هنگام تایپ مخفی است؛ برای تنظیم بعدی خالی بگذار): " ;;
+    en:gemini_saved) printf '%s' "Gemini key saved in the protected server configuration." ;;
+    fa:gemini_saved) printf '%s' "کلید جمنای در تنظیمات محافظت‌شده سرور ذخیره شد." ;;
+    en:gemini_skipped) printf '%s' "Gemini was left disabled. You can add its key to the protected environment file later." ;;
+    fa:gemini_skipped) printf '%s' "جمنای فعلاً غیرفعال ماند؛ بعداً می‌توانی کلید را به فایل تنظیمات امن اضافه کنی." ;;
     en:secrets_keep) printf '%s' "Existing secrets found. The current token and encryption key will be preserved." ;;
     fa:secrets_keep) printf '%s' "تنظیمات محرمانه قبلی پیدا شد؛ توکن و کلید رمزنگاری فعلی حفظ می‌شوند." ;;
     en:secrets_saved) printf '%s' "Protected configuration saved." ;;
@@ -291,6 +297,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
     [[ "$OWNER_ID" =~ ^[0-9]{5,15}$ ]] && break
     warn "$(t owner_invalid)"
   done
+  read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\\n'
+  if [[ -n "$GEMINI_API_KEY" && ( ${#GEMINI_API_KEY} -lt 20 || "$GEMINI_API_KEY" =~ [[:space:]] ) ]]; then
+    die "Gemini API key format looks invalid. Use the key from Google AI Studio."
+  fi
   FERNET_KEY="$(runuser -u "$SERVICE_USER" -- "$VENV_PYTHON" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
   install -d -o root -g "$SERVICE_GROUP" -m 0750 "$CONFIG_DIR"
   OLD_UMASK="$(umask)"; umask 077
@@ -300,6 +310,7 @@ LOG_LEVEL=INFO
 TELEGRAM_BOT_TOKEN=$BOT_TOKEN
 OWNER_TELEGRAM_ID=$OWNER_ID
 FERNET_KEY=$FERNET_KEY
+GEMINI_API_KEY=$GEMINI_API_KEY
 DATABASE_URL=sqlite+aiosqlite:////var/lib/glassi-bot/glassi.db
 WEB_ENABLED=false
 WEB_HOST=127.0.0.1
@@ -312,11 +323,29 @@ EOF
   umask "$OLD_UMASK"
   chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
   unset BOT_TOKEN OWNER_ID FERNET_KEY
+  if [[ -n "$GEMINI_API_KEY" ]]; then
+    ok "$(t gemini_saved)"
+  else
+    warn "$(t gemini_skipped)"
+  fi
+  unset GEMINI_API_KEY
   ok "$(t secrets_saved)"
 else
   warn "$(t secrets_keep)"
   install -d -o root -g "$SERVICE_GROUP" -m 0750 "$CONFIG_DIR"
   chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
+  if ! grep -q '^GEMINI_API_KEY=.' "$ENV_FILE"; then
+    read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\\n'
+    if [[ -n "$GEMINI_API_KEY" && ( ${#GEMINI_API_KEY} -lt 20 || "$GEMINI_API_KEY" =~ [[:space:]] ) ]]; then
+      die "Gemini API key format looks invalid. Use the key from Google AI Studio."
+    fi
+    OLD_UMASK="$(umask)"; umask 077
+    printf '\\nGEMINI_API_KEY=%s\\n' "$GEMINI_API_KEY" >> "$ENV_FILE"
+    umask "$OLD_UMASK"
+    unset GEMINI_API_KEY
+    chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
+    ok "$(t gemini_saved)"
+  fi
 fi
 
 step "$(t config)"
