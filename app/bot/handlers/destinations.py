@@ -2,12 +2,8 @@ from html import escape
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
-from aiogram.filters import Command, CommandObject
-from aiogram.types import (
-    CallbackQuery,
-    Message,
-    ReplyKeyboardRemove,
-)
+from aiogram.filters import Command, CommandObject, StateFilter
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 
 from app.bot.keyboards.destinations import (
     CHANNEL_REQUEST_ID,
@@ -177,7 +173,7 @@ async def chat_shared_handler(
     )
 
 
-@router.message(F.text == "لغو")
+@router.message(StateFilter(None), F.text == "لغو")
 async def cancel_destination_selector(message: Message) -> None:
     await message.answer("عملیات افزودن مقصد لغو شد.", reply_markup=ReplyKeyboardRemove())
 
@@ -208,10 +204,10 @@ async def toggle_destination_callback(
     await callback.answer("وضعیت مقصد تغییر کرد.")
     if callback.message is not None:
         items = await destination_service.list_destinations()
-        active = sum(destination.is_active for destination in items)
+        active_count = sum(destination.is_active for destination in items)
         text = (
             f"<b>مقصدهای ثبت‌شده: {len(items)}</b>\n"
-            f"فعال: {active} · غیرفعال: {len(items) - active}\n\n"
+            f"فعال: {active_count} · غیرفعال: {len(items) - active_count}\n\n"
             "برای فعال/غیرفعال‌کردن هر مقصد، دکمه آن را بزن."
         )
         await callback.message.edit_text(

@@ -1,0 +1,1188 @@
+from __future__ import annotations
+
+from html import escape
+import re
+import secrets
+
+from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError
+from aiogram.filters import Command, StateFilter
+from aiogram.fsm.context import FSMContext
+from aiogram.types import CallbackQuery, Message
+
+from app.bot.keyboards.studio import (
+    buttons_manager_keyboard,
+    cancel_step_keyboard,
+    cancel_template_step_keyboard,
+    destination_picker_keyboard,
+    draft_editor_keyboard,
+    media_manager_keyboard,
+    studio_entry_keyboard,
+    template_detail_keyboard,
+    templates_list_keyboard,
+)
+from app.bot.states import MessageStudioStates
+from app.db.models.message_draft import (
+    PublishAttemptStatus,
+    PublishBatchStatus,
+    TemplateKind,
+)
+from app.services.destinations import DestinationService
+from app.services.publishing import PublishBatchResult, PublishingService
+from app.services.studio import DraftInfo, MessageStudioService, TemplateInfo
+from app.services.studio_validation import MediaItemSpec, ValidationError
+from app.services.users import UserIdentity
+
+router = Router(name="studio")
+_HEX_TOKEN_RE = re.compile(r"^[0-9a-f]{16}$")
+
+
+def _parse_positive_int(raw: str) -> int | None:
+    if not raw.isdecimal():
+        return None
+    value = int(raw)
+    return value if value > 0 else None
+
+
+def _draft_summary(draft: DraftInfo) -> str:
+    btn_count = sum(len(row) for row in draft.buttons)
+    media_count = len(draft.media)
+    text_preview = escape((draft.text_html or "— ثبت نشده —")[:180])
+    return (
+        f"<b>✨ استودیو پیام — پیش‌نویس #{draft.id}</b>\n"
+        f"عنوان: {escape(draft.title)}\n"
+        f"نوع محتوا: <code>{draft.content_type.value}</code> | رسانه: {media_count} | "
+        f"دکمه‌ها: {btn_count} در {len(draft.buttons)} ردیف\n"
+        f"پیش‌نمایش متن خام:\n<code>{text_preview}</code>\n\n"
+        "<i>نکته: رنگ پس‌زمینه حباب پیام در تلگرام قابل تغییر نیست؛ "
+        "رنگ دکمه‌ها در حد پشتیبانی Bot API اعمال و در غیر این صورت "
+        "با ایموجی نمایش داده می‌شود.</i>"
+    )
+
+
+def _template_summary(tpl: TemplateInfo) -> str:
+    btn_count = sum(len(row) for row in tpl.buttons)
+    preview = escape((tpl.text_html or "— ثبت نشده —")[:200])
+    return (
+        f"<b>📄 قالب شخصی #{tpl.id}</b>\n"
+        f"عنوان: {escape(tpl.title)}\n"
+        f"دکمه‌ها: {btn_count} در {len(tpl.buttons)} ردیف\n"
+        f"متن:\n<code>{preview}</code>"
+    )
+
+
+def _format_batch_result(result: PublishBatchResult, *, max_utf16: int = 3900) -> str:
+    header_map = {
+        PublishBatchStatus.COMPLETED: "✅ <b>انتشار با موفقیت کامل انجام شد</b>",
+        PublishBatchStatus.PARTIAL: "⚠️ <b>انتشار به‌صورت جزئی انجام شد</b>",
+        PublishBatchStatus.FAILED: "❌ <b>انتشار در هیچ مقصدی موفق نبود</b>",
+        PublishBatchStatus.REQUIRES_ATTENTION: (
+            "⚠️ <b>انتشار نیازمند بررسی دستی است (وضعیت نامشخص)</b>"
+        ),
+        PublishBatchStatus.RUNNING: "⏳ <b>دسته انتشار در حال اجرا است</b>",
+    }
+    lines = [header_map[result.status]]
+    if result.replayed:
+        lines.append(
+            "<i>این درخواست تکراری بود؛ نتیجهٔ ذخیره‌شده بدون ارسال مجدد نمایش داده شد.</i>"
+        )
+
+    included_attempts = 0
+    for item in result.attempts:
+        if item.status == PublishAttemptStatus.SENT:
+            ids = ", ".join(str(value) for value in item.telegram_message_ids)
+            displayed_ids = ids or str(item.telegram_message_id or "—")
+            line = (
+                f"✅ {escape(item.title)} (message_id: "
+                f"<code>{escape(displayed_ids)}</code>)"
+            )
+        elif item.status == PublishAttemptStatus.UNKNOWN:
+            line = f"⚠️ {escape(item.title)}: {escape(item.error or 'وضعیت نامشخص')}"
+        else:
+            line = f"❌ {escape(item.title)}: {escape(item.error or 'ناموفق')}"
+        candidate = "\n".join([*lines, line])
+        # Reserve room for a note when there are omitted destinations.
+        if len(candidate.encode("utf-16-le")) // 2 > max_utf16 - 80:
+            break
+        lines.append(line)
+        included_attempts += 1
+
+    omitted_attempts = len(result.attempts) - included_attempts
+    if omitted_attempts:
+        lines.append(f"… {omitted_attempts} مقصد دیگر در این خلاصه نمایش داده نشد.")
+    report = "\n".join(lines)
+    # The reserve above keeps the final note within the configured UTF-16 budget.
+    if len(report.encode("utf-16-le")) // 2 > max_utf16:
+        raise ValueError("Publish report exceeded its Telegram UTF-16 limit")
+    return report
+
+
+async def _show_editor(
+    target: Message | CallbackQuery,
+    draft: DraftInfo,
+    state: FSMContext,
+) -> None:
+    await state.set_state(MessageStudioStates.editing_hub)
+    await state.update_data(
+        draft_id=draft.id,
+        selected_destinations=[],
+        publish_batch_token=None,
+    )
+    text = _draft_summary(draft)
+    markup = draft_editor_keyboard(draft)
+    if isinstance(target, Message):
+        await target.answer(text, reply_markup=markup, parse_mode="HTML")
+    elif target.message is not None:
+        await target.message.edit_text(text, reply_markup=markup, parse_mode="HTML")
+
+
+async def _render_entry(
+    target: Message | CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    drafts = await studio_service.list_drafts(actor)
+    text = "<b>✨ استودیو ساخت پیام</b>\nیکی از قالب‌ها یا پیش‌نویس‌های اخیر را انتخاب کن:"
+    markup = studio_entry_keyboard(drafts)
+    if isinstance(target, Message):
+        await target.answer(text, reply_markup=markup, parse_mode="HTML")
+    elif target.message is not None:
+        await target.message.edit_text(text, reply_markup=markup, parse_mode="HTML")
+
+
+@router.message(Command("studio"))
+async def studio_command(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    await state.clear()
+    await _render_entry(message, actor, studio_service)
+
+
+@router.callback_query(F.data == "menu:studio")
+async def studio_menu_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    await callback.answer()
+    await state.clear()
+    await _render_entry(callback, actor, studio_service)
+
+
+@router.callback_query(F.data.startswith("studio:new:"))
+async def create_draft_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    raw_kind = (callback.data or "").split(":")[-1]
+    try:
+        kind = TemplateKind(raw_kind)
+        draft = await studio_service.create_draft(actor, template_kind=kind)
+    except (ValueError, ValidationError) as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer()
+    await _show_editor(callback, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:open:"))
+async def open_draft_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None:
+        await callback.answer("شناسه پیش‌نویس نامعتبر است.", show_alert=True)
+        return
+    draft = await studio_service.get_draft(actor, draft_id)
+    if draft is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await _show_editor(callback, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:rename:"))
+async def prompt_rename_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_title)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🏷 عنوان جدید پیش‌نویس را بفرست (حداکثر ۱۲۰ کاراکتر):",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_title), F.text)
+async def receive_title_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = (await state.get_data()).get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("وضعیت ویرایش منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    try:
+        draft = await studio_service.rename_draft(actor, draft_id, message.text or "")
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+        return
+    await _show_editor(message, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:archive:"))
+async def archive_draft_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or not await studio_service.archive_draft(actor, draft_id):
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await state.clear()
+    await callback.answer("پیش‌نویس بایگانی شد.")
+    await _render_entry(callback, actor, studio_service)
+
+
+@router.callback_query(F.data.startswith("studio:edit_text:"))
+async def prompt_text_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_text)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "✍️ متن پیام را بفرست (تگ‌های مجاز HTML تلگرام: "
+            "<code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;u&gt;</code>, "
+            "<code>&lt;s&gt;</code>, <code>&lt;code&gt;</code>, <code>&lt;pre&gt;</code>, "
+            '<code>&lt;a href="..."&gt;</code>, <code>&lt;blockquote&gt;</code>, '
+            "<code>&lt;tg-spoiler&gt;</code>).",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_text), F.text)
+async def receive_text_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = (await state.get_data()).get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("وضعیت ویرایش منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    try:
+        draft = await studio_service.set_text(actor, draft_id, message.text or "")
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}\nلطفاً متن اصلاح‌شده را بفرست.",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+        return
+    await _show_editor(message, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:buttons:"))
+async def manage_buttons_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    draft = await studio_service.get_draft(actor, draft_id) if draft_id else None
+    if draft is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>🔘 مدیریت دکمه‌های پیش‌نویس #{draft.id}</b>\n"
+            f"تعداد ردیف‌ها: {len(draft.buttons)}",
+            reply_markup=buttons_manager_keyboard(draft),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:buttons_input:"))
+async def prompt_buttons_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_buttons)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🔘 دکمه‌ها را خط‌به‌خط بفرست (برای دو دکمه در یک ردیف "
+            "از <code>;;</code> استفاده کن؛ دکمه‌های عمومی مجاز: لینک، ربات، کانال، WebApp):\n\n"
+            "<code>وب‌سایت | https://example.com ;; کانال | @mychannel\n"
+            "شروع ربات | bot | mybot?start=promo | آبی\n"
+            "مینی‌اپ | webapp | https://app.example.com | سبز</code>",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_buttons), F.text)
+async def receive_buttons_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = (await state.get_data()).get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("وضعیت ویرایش منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    try:
+        draft = await studio_service.set_buttons_from_text(actor, draft_id, message.text or "")
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+        return
+    await _show_editor(message, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:btn_del:"))
+async def delete_button_row_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 4 else None
+    if draft_id is None or not parts[3].isdecimal():
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        draft = await studio_service.delete_button_row(actor, draft_id, int(parts[3]))
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer("ردیف حذف شد.")
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>🔘 مدیریت دکمه‌های پیش‌نویس #{draft.id}</b>",
+            reply_markup=buttons_manager_keyboard(draft),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:btn_mv:"))
+async def move_button_row_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 5 else None
+    if draft_id is None or not parts[3].isdecimal() or parts[4] not in {"1", "-1"}:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        draft = await studio_service.move_button_row(actor, draft_id, int(parts[3]), int(parts[4]))
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>🔘 مدیریت دکمه‌های پیش‌نویس #{draft.id}</b>",
+            reply_markup=buttons_manager_keyboard(draft),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:btn_clear:"))
+async def clear_buttons_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        draft = await studio_service.clear_buttons(actor, draft_id)
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer("همه دکمه‌ها پاک شدند.")
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>🔘 مدیریت دکمه‌های پیش‌نویس #{draft.id}</b>",
+            reply_markup=buttons_manager_keyboard(draft),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:media:"))
+async def manage_media_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    draft = await studio_service.get_draft(actor, draft_id) if draft_id else None
+    if draft is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>🖼 مدیریت رسانه پیش‌نویس #{draft.id}</b>\n"
+            f"تعداد آیتم‌های فعلی: {len(draft.media)}",
+            reply_markup=media_manager_keyboard(draft),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:media_input:"))
+async def prompt_media_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_media)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🖼 عکس، ویدئو یا فایل را ارسال کن (فقط <code>file_id</code> ذخیره می‌شود).\n"
+            "برای ساخت آلبوم خروجی، رسانه‌ها را دانه به دانه بفرست و در پایان "
+            "«بازگشت به ویرایشگر» را بزن (گروه‌بندی خودکار media_group_id در این فاز فعال نیست).",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_media), F.photo | F.video | F.document)
+async def receive_media_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = (await state.get_data()).get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("وضعیت ویرایش منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+
+    if message.photo:
+        photo = message.photo[-1]
+        item = MediaItemSpec("photo", photo.file_id, photo.file_unique_id)
+    elif message.video:
+        item = MediaItemSpec("video", message.video.file_id, message.video.file_unique_id)
+    elif message.document:
+        item = MediaItemSpec(
+            "document", message.document.file_id, message.document.file_unique_id
+        )
+    else:
+        return
+
+    try:
+        draft = await studio_service.add_media_item(actor, draft_id, item)
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+        return
+    await message.answer(
+        f"✅ رسانه ثبت شد (تعداد کل: {len(draft.media)} · نوع: "
+        f"<code>{draft.content_type.value}</code>).\n"
+        "می‌توانی رسانه بعدی را بفرستی یا دکمه بازگشت به ویرایشگر را بزنی.",
+        reply_markup=cancel_step_keyboard(draft_id),
+        parse_mode="HTML",
+    )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_media))
+async def invalid_media_input_fallback(message: Message, state: FSMContext) -> None:
+    draft_id = (await state.get_data()).get("draft_id")
+    markup = cancel_step_keyboard(draft_id) if type(draft_id) is int else None
+    await message.answer(
+        "لطفاً عکس، ویدئو یا فایل بفرست یا دکمه بازگشت را بزن.",
+        reply_markup=markup,
+    )
+
+
+@router.callback_query(F.data.startswith("studio:media_clear:"))
+async def clear_media_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        draft = await studio_service.clear_media(actor, draft_id)
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer("رسانه‌ها پاک شدند.")
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>🖼 مدیریت رسانه پیش‌نویس #{draft.id}</b>\nتعداد آیتم‌های فعلی: 0",
+            reply_markup=media_manager_keyboard(draft),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:opt:silent:"))
+async def toggle_silent_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        draft = await studio_service.toggle_silent(actor, draft_id)
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer("تنظیم ذخیره شد.")
+    await _show_editor(callback, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:preview:"))
+async def preview_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    publishing_service: PublishingService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or callback.message is None or callback.bot is None:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        await publishing_service.preview_in_private_chat(
+            callback.bot,
+            actor=actor,
+            private_chat_id=callback.message.chat.id,
+            draft_id=draft_id,
+        )
+        draft = await studio_service.get_draft(actor, draft_id)
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    if draft is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer("پیش‌نمایش در چت خصوصی ارسال شد.")
+    await _show_editor(callback.message, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:tpl_save:"))
+async def prompt_save_template_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_template_save_title)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "💾 عنوان قالب شخصی جدید را بفرست (حداکثر ۱۲۰ کاراکتر):",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_template_save_title), F.text)
+async def receive_save_template_title_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = (await state.get_data()).get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("وضعیت عملیات منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    try:
+        tpl = await studio_service.create_template_from_draft(
+            actor,
+            draft_id,
+            title=message.text or "",
+        )
+        draft = await studio_service.get_draft(actor, draft_id)
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_step_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+        return
+    await message.answer(f"✅ قالب شخصی «{escape(tpl.title)}» ذخیره شد.", parse_mode="HTML")
+    if draft is not None:
+        await _show_editor(message, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:tpl_list:"))
+async def list_templates_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    raw_draft = (callback.data or "").split(":")[-1]
+    if not raw_draft.isdecimal():
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    apply_draft_id = int(raw_draft)
+    if apply_draft_id > 0 and await studio_service.get_draft(actor, apply_draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    templates = await studio_service.list_templates(actor)
+    await callback.answer()
+    if callback.message is not None:
+        header = (
+            "<b>📂 انتخاب قالب برای اعمال روی پیش‌نویس</b>"
+            if apply_draft_id > 0
+            else "<b>📂 قالب‌های شخصی من</b>"
+        )
+        body = "هنوز قالب شخصی ذخیره نکرده‌ای." if not templates else "یک قالب را انتخاب کن:"
+        await callback.message.edit_text(
+            f"{header}\n{body}",
+            reply_markup=templates_list_keyboard(templates, apply_draft_id=apply_draft_id),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:tpl_open:"))
+async def open_template_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    tpl = await studio_service.get_template(actor, tpl_id) if tpl_id else None
+    if tpl is None:
+        await callback.answer("قالب پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.clear()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            _template_summary(tpl),
+            reply_markup=template_detail_keyboard(tpl.id),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:tpl_apply:"))
+async def apply_template_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 4 else None
+    tpl_id = _parse_positive_int(parts[3]) if len(parts) == 4 else None
+    if draft_id is None or tpl_id is None:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    try:
+        draft = await studio_service.apply_template_to_draft(actor, draft_id, tpl_id)
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer("قالب روی پیش‌نویس اعمال شد.")
+    await _show_editor(callback, draft, state)
+
+
+@router.callback_query(F.data.startswith("studio:tpl_rename:"))
+async def prompt_template_rename_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if tpl_id is None or await studio_service.get_template(actor, tpl_id) is None:
+        await callback.answer("قالب پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_template_title)
+    await state.update_data(template_id=tpl_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🏷 عنوان جدید قالب را بفرست:",
+            reply_markup=cancel_template_step_keyboard(tpl_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_template_title), F.text)
+async def receive_template_title_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = (await state.get_data()).get("template_id")
+    if type(tpl_id) is not int or tpl_id <= 0:
+        await state.clear()
+        return
+    try:
+        tpl = await studio_service.update_template(actor, tpl_id, title=message.text or "")
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_template_step_keyboard(tpl_id),
+            parse_mode="HTML",
+        )
+        return
+    await state.clear()
+    await message.answer(
+        _template_summary(tpl),
+        reply_markup=template_detail_keyboard(tpl.id),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("studio:tpl_edit_text:"))
+async def prompt_template_text_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if tpl_id is None or await studio_service.get_template(actor, tpl_id) is None:
+        await callback.answer("قالب پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_template_text)
+    await state.update_data(template_id=tpl_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "✍️ متن HTML جدید قالب را بفرست:",
+            reply_markup=cancel_template_step_keyboard(tpl_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_template_text), F.text)
+async def receive_template_text_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = (await state.get_data()).get("template_id")
+    if type(tpl_id) is not int or tpl_id <= 0:
+        await state.clear()
+        return
+    try:
+        tpl = await studio_service.update_template(actor, tpl_id, raw_html=message.text or "")
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_template_step_keyboard(tpl_id),
+            parse_mode="HTML",
+        )
+        return
+    await state.clear()
+    await message.answer(
+        _template_summary(tpl),
+        reply_markup=template_detail_keyboard(tpl.id),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("studio:tpl_edit_btns:"))
+async def prompt_template_buttons_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if tpl_id is None or await studio_service.get_template(actor, tpl_id) is None:
+        await callback.answer("قالب پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_template_buttons)
+    await state.update_data(template_id=tpl_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🔘 دکمه‌های جدید قالب را خط‌به‌خط بفرست (لینک، ربات، کانال یا WebApp):",
+            reply_markup=cancel_template_step_keyboard(tpl_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_template_buttons), F.text)
+async def receive_template_buttons_handler(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = (await state.get_data()).get("template_id")
+    if type(tpl_id) is not int or tpl_id <= 0:
+        await state.clear()
+        return
+    try:
+        tpl = await studio_service.update_template(
+            actor,
+            tpl_id,
+            raw_buttons_text=message.text or "",
+        )
+    except ValidationError as exc:
+        await message.answer(
+            f"❌ {escape(str(exc))}",
+            reply_markup=cancel_template_step_keyboard(tpl_id),
+            parse_mode="HTML",
+        )
+        return
+    await state.clear()
+    await message.answer(
+        _template_summary(tpl),
+        reply_markup=template_detail_keyboard(tpl.id),
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("studio:tpl_del:"))
+async def delete_template_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    tpl_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if tpl_id is None or not await studio_service.delete_template(actor, tpl_id):
+        await callback.answer("قالب پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    await state.clear()
+    templates = await studio_service.list_templates(actor)
+    await callback.answer("قالب حذف شد.")
+    if callback.message is not None:
+        body = "هنوز قالب شخصی ذخیره نکرده‌ای." if not templates else "یک قالب را انتخاب کن:"
+        await callback.message.edit_text(
+            f"<b>📂 قالب‌های شخصی من</b>\n{body}",
+            reply_markup=templates_list_keyboard(templates, apply_draft_id=0),
+            parse_mode="HTML",
+        )
+
+
+@router.message(
+    StateFilter(
+        MessageStudioStates.waiting_text,
+        MessageStudioStates.waiting_buttons,
+        MessageStudioStates.waiting_title,
+        MessageStudioStates.waiting_template_save_title,
+        MessageStudioStates.waiting_template_title,
+        MessageStudioStates.waiting_template_text,
+        MessageStudioStates.waiting_template_buttons,
+    )
+)
+async def invalid_text_input_fallback(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    tpl_id = data.get("template_id")
+    if type(draft_id) is int and draft_id > 0:
+        markup = cancel_step_keyboard(draft_id)
+    elif type(tpl_id) is int and tpl_id > 0:
+        markup = cancel_template_step_keyboard(tpl_id)
+    else:
+        markup = None
+    await message.answer(
+        "لطفاً ورودی را به‌صورت متن ارسال کن یا دکمه بازگشت را بزن.",
+        reply_markup=markup,
+    )
+
+
+@router.callback_query(F.data.startswith("studio:publish_menu:"))
+async def publish_menu_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    destination_service: DestinationService,
+    publishing_service: PublishingService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    if draft_id is None:
+        await callback.answer("شناسه پیش‌نویس نامعتبر است.", show_alert=True)
+        return
+    draft = await studio_service.get_draft(actor, draft_id)
+    if draft is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+    try:
+        publishing_service.validate_draft_for_publish(draft)
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+
+    destinations = [d for d in await destination_service.list_destinations() if d.is_active]
+    if not destinations:
+        await callback.answer("هیچ مقصد فعالی ثبت نشده است.", show_alert=True)
+        return
+
+    batch_token = secrets.token_hex(8)
+    await state.set_state(MessageStudioStates.selecting_destinations)
+    await state.update_data(
+        draft_id=draft.id,
+        selected_destinations=[],
+        publish_batch_token=batch_token,
+    )
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "<b>🚀 انتخاب مقصدهای انتشار</b>\n"
+            "مقصدهای موردنظر را تیک بزن و سپس انتشار را تایید کن:",
+            reply_markup=destination_picker_keyboard(draft.id, destinations, set(), batch_token),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:toggle_dest:"))
+async def toggle_destination_selection_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    destination_service: DestinationService,
+    state: FSMContext,
+) -> None:
+    current_state = await state.get_state()
+    if current_state != MessageStudioStates.selecting_destinations.state:
+        await callback.answer("این درخواست منقضی یا خارج از مرحله انتشار است.", show_alert=True)
+        return
+
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 5 else None
+    dest_id = _parse_positive_int(parts[3]) if len(parts) == 5 else None
+    callback_token = parts[4] if len(parts) == 5 else ""
+    if (
+        draft_id is None
+        or dest_id is None
+        or not _HEX_TOKEN_RE.fullmatch(callback_token)
+    ):
+        await callback.answer("درخواست انتخاب مقصد نامعتبر است.", show_alert=True)
+        return
+
+    fsm_data = await state.get_data()
+    batch_token = fsm_data.get("publish_batch_token")
+    if (
+        fsm_data.get("draft_id") != draft_id
+        or not isinstance(batch_token, str)
+        or not _HEX_TOKEN_RE.fullmatch(batch_token)
+        or callback_token != batch_token
+    ):
+        await callback.answer("نشست انتخاب مقصد منقضی یا نامعتبر است.", show_alert=True)
+        return
+
+    if await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+
+    destinations = [d for d in await destination_service.list_destinations() if d.is_active]
+    active_ids = {d.id for d in destinations}
+    if dest_id not in active_ids:
+        await callback.answer("این مقصد فعال نیست یا در دسترس نمی‌باشد.", show_alert=True)
+        return
+
+    raw_selected = fsm_data.get("selected_destinations")
+    if not isinstance(raw_selected, list) or any(
+        type(value) is not int or value <= 0 for value in raw_selected
+    ):
+        await callback.answer(
+            "وضعیت انتخاب مقصد نامعتبر است؛ دوباره وارد مرحله انتشار شو.",
+            show_alert=True,
+        )
+        return
+    if any(value not in active_ids for value in raw_selected):
+        await callback.answer(
+            "یکی از مقصدهای انتخاب‌شده دیگر فعال نیست؛ دوباره انتخاب کن.",
+            show_alert=True,
+        )
+        return
+
+    selected = set(raw_selected)
+    if dest_id in selected:
+        selected.remove(dest_id)
+    else:
+        selected.add(dest_id)
+
+    await state.update_data(selected_destinations=sorted(selected))
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_reply_markup(
+            reply_markup=destination_picker_keyboard(draft_id, destinations, selected, batch_token)
+        )
+
+
+@router.callback_query(F.data.startswith("studio:publish_exec:"))
+async def publish_execute_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    destination_service: DestinationService,
+    publishing_service: PublishingService,
+    state: FSMContext,
+) -> None:
+    current_state = await state.get_state()
+    if current_state != MessageStudioStates.selecting_destinations.state:
+        await callback.answer("این درخواست انتشار منقضی یا قبلاً اجرا شده است.", show_alert=True)
+        return
+
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 4 else None
+    batch_token = parts[3] if len(parts) == 4 else ""
+    if draft_id is None or not _HEX_TOKEN_RE.fullmatch(batch_token) or callback.bot is None:
+        await callback.answer("درخواست انتشار نامعتبر است.", show_alert=True)
+        return
+
+    fsm_data = await state.get_data()
+    if fsm_data.get("draft_id") != draft_id or fsm_data.get("publish_batch_token") != batch_token:
+        await callback.answer("شناسه دسته انتشار منقضی یا دست‌کاری شده است.", show_alert=True)
+        return
+
+    if await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.", show_alert=True)
+        return
+
+    raw_selected = fsm_data.get("selected_destinations")
+    if (
+        not isinstance(raw_selected, list)
+        or not raw_selected
+        or any(type(value) is not int or value <= 0 for value in raw_selected)
+    ):
+        await callback.answer("حداقل یک مقصد معتبر انتخاب کن.", show_alert=True)
+        return
+
+    selected = list(dict.fromkeys(raw_selected))
+    active_destinations = [d for d in await destination_service.list_destinations() if d.is_active]
+    active_ids = {d.id for d in active_destinations}
+    if any(dest_id not in active_ids for dest_id in selected):
+        cleaned = {dest_id for dest_id in selected if dest_id in active_ids}
+        await state.update_data(selected_destinations=sorted(cleaned))
+        if callback.message is not None:
+            await callback.message.edit_reply_markup(
+                reply_markup=destination_picker_keyboard(
+                    draft_id, active_destinations, cleaned, batch_token
+                )
+            )
+        await callback.answer(
+            "برخی مقصدهای انتخاب‌شده دیگر فعال نیستند؛ لطفاً فهرست را دوباره بررسی کن.",
+            show_alert=True,
+        )
+        return
+
+    # Acknowledge before the network-bound publishing loop so Telegram does not
+    # keep the callback spinner open and a late callback.answer cannot hide the result.
+    await callback.answer("در حال انتشار؛ نتیجه پس از اتمام نمایش داده می‌شود.")
+    try:
+        result = await publishing_service.publish_draft(
+            callback.bot,
+            actor=actor,
+            draft_id=draft_id,
+            destination_ids=selected,
+            batch_key=f"p{draft_id}_{batch_token}",
+        )
+    except ValidationError as exc:
+        if callback.message is not None:
+            await callback.message.answer(f"❌ {escape(str(exc))}", parse_mode="HTML")
+        return
+
+    await state.set_state(MessageStudioStates.editing_hub)
+    await state.update_data(
+        draft_id=draft_id,
+        selected_destinations=[],
+        publish_batch_token=None,
+    )
+    report = _format_batch_result(result)
+    if callback.message is not None:
+        try:
+            await callback.message.edit_text(
+                report,
+                reply_markup=cancel_step_keyboard(draft_id),
+                parse_mode="HTML",
+            )
+        except TelegramAPIError:
+            # The publish result is already persisted; send it as a new message when
+            # the original callback message cannot be edited.
+            await callback.message.answer(
+                report,
+                reply_markup=cancel_step_keyboard(draft_id),
+                parse_mode="HTML",
+            )
+
+
+@router.callback_query(F.data == "studio:noop")
+async def studio_noop_callback(callback: CallbackQuery) -> None:
+    await callback.answer()

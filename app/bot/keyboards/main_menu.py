@@ -6,6 +6,7 @@ from app.services.users import UserIdentity
 
 def main_menu(actor: UserIdentity) -> InlineKeyboardMarkup:
     rows = [
+        [InlineKeyboardButton(text="✨ ساخت پیام", callback_data="menu:studio")],
         [
             InlineKeyboardButton(text="📢 مقصدهای من", callback_data="menu:destinations"),
             InlineKeyboardButton(text="➕ افزودن مقصد", callback_data="menu:add_destination"),

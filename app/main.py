@@ -50,6 +50,18 @@ async def run_application(settings: Settings) -> None:
             max_data_bytes=settings.fsm_max_data_bytes,
         )
         dispatcher = build_dispatcher(storage, database.sessions, owner_telegram_id)
+
+        # Recover interrupted publish batches before accepting new Telegram updates.
+        # This is intentionally a single startup pass in the single-process runtime.
+        recovered_batches = await dispatcher[
+            "publishing_service"
+        ].recover_interrupted_sends()
+        if recovered_batches:
+            logger.warning(
+                "Recovered interrupted publish batches: count=%s",
+                recovered_batches,
+            )
+
         bot = Bot(token=settings.telegram_bot_token.get_secret_value())  # type: ignore[union-attr]
 
         if settings.web_enabled:

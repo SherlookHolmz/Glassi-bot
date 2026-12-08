@@ -42,7 +42,7 @@ async def test_missing_bot_token_fails_before_database_initialization(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_application_starts_and_closes_owned_resources(monkeypatch):
+async def test_application_starts_recovers_batches_before_polling_and_closes_resources(monkeypatch):
     events = []
 
     class FakeDatabase:
@@ -74,7 +74,17 @@ async def test_application_starts_and_closes_owned_resources(monkeypatch):
             self.session = FakeSession()
             events.append("bot-created")
 
+    class FakePublishingService:
+        async def recover_interrupted_sends(self):
+            events.append("publish-recovery")
+            return 1
+
     class FakeDispatcher:
+        def __getitem__(self, key):
+            if key == "publishing_service":
+                return FakePublishingService()
+            raise KeyError(key)
+
         async def start_polling(self, *_args, **kwargs):
             events.append(("polling-started", kwargs["handle_signals"]))
 
@@ -92,6 +102,10 @@ async def test_application_starts_and_closes_owned_resources(monkeypatch):
     )
     await main_module.run_application(settings)
 
+    assert events.index("publish-recovery") < next(
+        index for index, event in enumerate(events)
+        if isinstance(event, tuple) and event[0] == "polling-started"
+    )
     assert ("polling-started", True) in events
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
 
@@ -175,9 +189,19 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
             assert token == "local-test-token"
             self.session = FakeSession()
 
+    class FakePublishingService:
+        async def recover_interrupted_sends(self):
+            events.append("publish-recovery")
+            return 0
+
     class FakeDispatcher:
         def __init__(self):
             self.stop_event = asyncio.Event()
+
+        def __getitem__(self, key):
+            if key == "publishing_service":
+                return FakePublishingService()
+            raise KeyError(key)
 
         async def start_polling(self, *_args, **kwargs):
             events.append(("handle_signals", kwargs["handle_signals"]))
@@ -208,8 +232,8 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
     monkeypatch.setattr(main_module, "Bot", FakeBot)
     monkeypatch.setattr(main_module, "build_dispatcher", lambda *_args: dispatcher)
     monkeypatch.setattr(main_module, "configure_logging", lambda _level: None)
-
     monkeypatch.setattr(main_module, "ensure_owner_account", _noop_async)
+
     settings = Settings(
         _env_file=None,
         telegram_bot_token="local-test-token",
@@ -219,6 +243,7 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
     await main_module.run_application(settings)
 
     assert "web-server-started" in events
+    assert "publish-recovery" in events
     assert ("handle_signals", False) in events
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
 
@@ -255,7 +280,16 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
         def __init__(self, *, token):
             self.session = BrokenSession()
 
+    class FakePublishingService:
+        async def recover_interrupted_sends(self):
+            return 0
+
     class FakeDispatcher:
+        def __getitem__(self, key):
+            if key == "publishing_service":
+                return FakePublishingService()
+            raise KeyError(key)
+
         async def start_polling(self, *_args, **_kwargs):
             return None
 
