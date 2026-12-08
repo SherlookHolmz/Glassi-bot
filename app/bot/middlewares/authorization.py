@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models import UserAccount, UserRole
+from app.i18n import detect_language, reset_language_context, set_language_context
 from app.services.users import UserIdentity
 
 
@@ -34,13 +35,18 @@ class AuthorizationMiddleware:
             chat = event.message.chat if event.message is not None else None
 
         if chat is None or chat.type != ChatType.PRIVATE:
-            if isinstance(event, Message):
-                await event.answer("برای مدیریت Glassi Bot از گفت‌وگوی خصوصی ربات استفاده کن.")
-            else:
-                await event.answer(
-                    "مدیریت فقط در گفت‌وگوی خصوصی ربات فعال است.",
-                    show_alert=True,
-                )
+            language = detect_language(sender.language_code)
+            tokens = set_language_context(language, sender.id)
+            try:
+                if isinstance(event, Message):
+                    await event.answer("برای مدیریت Glassi Bot از گفت‌وگوی خصوصی ربات استفاده کن.")
+                else:
+                    await event.answer(
+                        "مدیریت فقط در گفت‌وگوی خصوصی ربات فعال است.",
+                        show_alert=True,
+                    )
+            finally:
+                reset_language_context(tokens)
             return None
 
         async with self._sessions.begin() as session:
@@ -56,6 +62,8 @@ class AuthorizationMiddleware:
                 account.username = sender.username[:64] if sender.username else None
                 account.first_name = sender.first_name[:128] if sender.first_name else ""
                 account.last_name = sender.last_name[:128] if sender.last_name else None
+                if account.language == "auto":
+                    account.language = detect_language(sender.language_code)
                 identity = UserIdentity(
                     id=account.id,
                     telegram_user_id=account.telegram_user_id,
@@ -63,14 +71,26 @@ class AuthorizationMiddleware:
                     username=account.username,
                     first_name=account.first_name,
                     last_name=account.last_name,
+                    language=account.language,
                 )
 
         if identity is None:
-            if isinstance(event, Message):
-                await event.answer("این ربات خصوصی است و دسترسی شما هنوز توسط مالک فعال نشده است.")
-            else:
-                await event.answer("دسترسی شما فعال نیست.", show_alert=True)
+            language = detect_language(sender.language_code)
+            tokens = set_language_context(language, sender.id)
+            try:
+                if isinstance(event, Message):
+                    await event.answer(
+                        "این ربات خصوصی است و دسترسی شما هنوز توسط مالک فعال نشده است."
+                    )
+                else:
+                    await event.answer("دسترسی شما فعال نیست.", show_alert=True)
+            finally:
+                reset_language_context(tokens)
             return None
 
         data["actor"] = identity
-        return await handler(event, data)
+        tokens = set_language_context(identity.language, identity.telegram_user_id)
+        try:
+            return await handler(event, data)
+        finally:
+            reset_language_context(tokens)
