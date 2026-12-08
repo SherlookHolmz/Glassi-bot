@@ -320,4 +320,9 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
     with pytest.raises(RuntimeError, match="simulated close failure"):
         await main_module.run_application(settings)
 
-    assert events == ["bot-session-close-failed", "storage-closed", "database-disposed"]
+    assert events == [
+        ("request-middleware-registered", "I18nRequestMiddleware"),
+        "bot-session-close-failed",
+        "storage-closed",
+        "database-disposed",
+    ]
