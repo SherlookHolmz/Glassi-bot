@@ -355,7 +355,7 @@ async def manage_buttons_callback(
 
 def _extract_quick_links(message: Message) -> list[str]:
     raw = message.text or message.caption or ""
-    candidates = re.findall(r"https?://[^\\s<>]+", raw)
+    candidates = re.findall(r"https?://[^\s<>]+", raw)
     for entity in [*(message.entities or []), *(message.caption_entities or [])]:
         if entity.type == "text_link" and entity.url:
             candidates.append(entity.url)
@@ -480,7 +480,7 @@ async def quick_buttons_layout(
     color = data.get("quick_color", "none")
     labels = [_quick_button_label(url, index) for index, url in enumerate(links)]
     rows = [labels[i : i + per_row] for i in range(0, len(labels), per_row)]
-    preview = "\\n".join("  |  ".join(row) for row in rows)
+    preview = "\n".join("  |  ".join(row) for row in rows)
     color_label = {"primary": "آبی", "success": "سبز", "danger": "قرمز", "none": "بدون رنگ"}[color]
     await callback.answer()
     if callback.message is not None:
@@ -529,7 +529,7 @@ async def quick_buttons_confirm(
     for index in range(0, len(lines), per_row):
         raw_rows.append(" ;; ".join(lines[index : index + per_row]))
     try:
-        updated = await studio_service.set_buttons_from_text(actor, draft_id, "\\n".join(raw_rows))
+        updated = await studio_service.set_buttons_from_text(actor, draft_id, "\n".join(raw_rows))
     except ValidationError as exc:
         await callback.answer(str(exc), show_alert=True)
         return
