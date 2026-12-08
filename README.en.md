@@ -9,7 +9,7 @@
 On an Ubuntu or Debian server running systemd, run:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && sudo bash /tmp/glassi-install.sh
+curl -fsSL https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh -o /tmp/glassi-install.sh && { if [ "$(id -u)" -eq 0 ]; then bash /tmp/glassi-install.sh; else sudo bash /tmp/glassi-install.sh; fi; }
 ```
 
 [Download the easy installer directly](https://raw.githubusercontent.com/SherlookHolmz/Glassi-bot/feature/easy-installer/install.sh)
