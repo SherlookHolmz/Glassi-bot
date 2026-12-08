@@ -61,9 +61,7 @@ class ScheduledPublishService:
             self._publishing.validate_draft_for_publish(draft_info)
             destinations = list(
                 (
-                    await session.scalars(
-                        select(Destination).where(Destination.id.in_(clean_ids))
-                    )
+                    await session.scalars(select(Destination).where(Destination.id.in_(clean_ids)))
                 ).all()
             )
             by_id = {item.id: item for item in destinations}
@@ -164,8 +162,10 @@ class ScheduledPublishService:
                     final_status = "partial"
                 else:
                     final_status = "failed"
-                error = None if final_status == "completed" else (
-                    f"نتیجه انتشار: {status}"
+                error = (
+                    None
+                    if final_status == "completed"
+                    else f"نتیجه انتشار: {status}"
                 )
             except Exception as exc:
                 logger.exception("Scheduled publish failed: job_id=%s", job_id)
