@@ -59,7 +59,7 @@ async def _render_destinations(
     elif event.message is not None:
         await event.message.edit_text(
             text,
-            reply_markup=destination_list(items) if items else back_to_menu(),
+            reply_markup=destination_list(items),
             parse_mode="HTML",
         )
 
