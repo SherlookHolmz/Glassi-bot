@@ -4,6 +4,7 @@ from html import escape
 import logging
 import re
 import secrets
+from urllib.parse import urlsplit
 
 from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
@@ -21,6 +22,9 @@ from app.bot.keyboards.studio import (
     studio_entry_keyboard,
     template_detail_keyboard,
     templates_list_keyboard,
+    quick_color_keyboard,
+    quick_layout_keyboard,
+    quick_confirm_keyboard,
 )
 from app.bot.states import MessageStudioStates
 from app.db.models.message_draft import (
@@ -347,6 +351,191 @@ async def manage_buttons_callback(
             reply_markup=buttons_manager_keyboard(draft),
             parse_mode="HTML",
         )
+
+
+def _extract_quick_links(message: Message) -> list[str]:
+    raw = message.text or message.caption or ""
+    candidates = re.findall(r"https?://[^\\s<>]+", raw)
+    for entity in [*(message.entities or []), *(message.caption_entities or [])]:
+        if entity.type == "text_link" and entity.url:
+            candidates.append(entity.url)
+    links: list[str] = []
+    for candidate in candidates:
+        candidate = candidate.rstrip(".,;!?)،؛")
+        parsed = urlsplit(candidate)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            continue
+        if candidate not in links:
+            links.append(candidate)
+    return links
+
+
+def _quick_button_label(url: str, index: int) -> str:
+    host = (urlsplit(url).hostname or "").removeprefix("www.")
+    return host[:64] if host else f"لینک {index + 1}"
+
+
+@router.callback_query(F.data.startswith("studio:quick:start:"))
+async def quick_buttons_start(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    parts = (callback.data or "").split(":")
+    if len(parts) != 5 or parts[3] not in {"plain", "colored"}:
+        await callback.answer("درخواست نامعتبر است.", show_alert=True)
+        return
+    mode, draft_id = parts[3], _parse_positive_int(parts[4])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_quick_links)
+    await state.update_data(
+        draft_id=draft_id, quick_mode=mode, quick_links=[], quick_color="none", quick_per_row=1
+    )
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🔗 لینک را بفرست یا پیامی را که لینک داخلش است فوروارد کن.\n"
+            "می‌توانی چند لینک را هم‌زمان بفرستی؛ هر لینک یک دکمه می‌شود.\n\n"
+            "نکته: دکمه‌های شیشه‌ای تلگرام همیشه زیر پیام نمایش داده می‌شوند؛ "
+            "جای آن‌ها بالای پیام قابل تنظیم نیست.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_quick_links))
+async def receive_quick_links(
+    message: Message,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ دوباره از استودیو شروع کن.")
+        return
+    links = _extract_quick_links(message)
+    if not links:
+        await message.answer(
+            "لینکی پیدا نکردم. یک لینک کامل مثل https://example.com بفرست "
+            "یا پیام حاوی لینک را فوروارد کن.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    if len(links) > 20:
+        await message.answer("در هر نوبت حداکثر ۲۰ لینک بفرست.")
+        return
+    await state.update_data(quick_links=links)
+    if data.get("quick_mode") == "colored":
+        await message.answer("🎨 رنگ دکمه‌ها را انتخاب کن:", reply_markup=quick_color_keyboard(draft_id))
+    else:
+        await message.answer(
+            f"✅ {len(links)} لینک پیدا شد. چند دکمه در هر ردیف باشد؟",
+            reply_markup=quick_layout_keyboard(draft_id),
+        )
+
+
+@router.callback_query(F.data.startswith("studio:quick:color:"))
+async def quick_buttons_color(
+    callback: CallbackQuery,
+    state: FSMContext,
+) -> None:
+    parts = (callback.data or "").split(":")
+    if len(parts) != 5 or parts[3] not in {"primary", "success", "danger"}:
+        await callback.answer("رنگ انتخابی معتبر نیست.", show_alert=True)
+        return
+    draft_id = _parse_positive_int(parts[4])
+    data = await state.get_data()
+    if draft_id is None or data.get("draft_id") != draft_id or not data.get("quick_links"):
+        await callback.answer("مرحله ساخت دکمه منقضی شده است.", show_alert=True)
+        return
+    await state.update_data(quick_color=parts[3])
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "چیدمان دکمه‌ها را انتخاب کن. هر ردیف می‌تواند ۱ تا ۴ دکمه داشته باشد:",
+            reply_markup=quick_layout_keyboard(draft_id),
+        )
+
+
+@router.callback_query(F.data.startswith("studio:quick:layout:"))
+async def quick_buttons_layout(
+    callback: CallbackQuery,
+    state: FSMContext,
+) -> None:
+    parts = (callback.data or "").split(":")
+    if len(parts) != 5 or parts[3] not in {"1", "2", "3", "4"}:
+        await callback.answer("چیدمان نامعتبر است.", show_alert=True)
+        return
+    per_row = int(parts[3])
+    draft_id = _parse_positive_int(parts[4])
+    data = await state.get_data()
+    links = data.get("quick_links")
+    if draft_id is None or data.get("draft_id") != draft_id or not isinstance(links, list) or not links:
+        await callback.answer("مرحله ساخت دکمه منقضی شده است.", show_alert=True)
+        return
+    await state.update_data(quick_per_row=per_row)
+    color = data.get("quick_color", "none")
+    labels = [_quick_button_label(url, index) for index, url in enumerate(links)]
+    rows = [labels[i : i + per_row] for i in range(0, len(labels), per_row)]
+    preview = "\\n".join("  |  ".join(row) for row in rows)
+    color_label = {"primary": "آبی", "success": "سبز", "danger": "قرمز", "none": "بدون رنگ"}[color]
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"👁 <b>پیش‌نمایش دکمه‌ها</b>\n"
+            f"تعداد: {len(links)}\nرنگ: {color_label}\n"
+            f"چیدمان: {per_row} دکمه در هر ردیف\n\n"
+            f"<code>{escape(preview)}</code>\n\n"
+            "عنوان هر دکمه به‌صورت خودکار از دامنه لینک ساخته شده است. "
+            "با تأیید، دکمه‌های فعلی این پیش‌نویس جایگزین می‌شوند.",
+            reply_markup=quick_confirm_keyboard(draft_id),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:quick:confirm:"))
+async def quick_buttons_confirm(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").rsplit(":", 1)[-1])
+    data = await state.get_data()
+    links = data.get("quick_links")
+    if draft_id is None or data.get("draft_id") != draft_id or not isinstance(links, list) or not links:
+        await callback.answer("مرحله ساخت دکمه منقضی شده است.", show_alert=True)
+        return
+    draft = await studio_service.get_draft(actor, draft_id)
+    if draft is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    per_row = data.get("quick_per_row", 1)
+    color = data.get("quick_color", "none")
+    if type(per_row) is not int or per_row not in {1, 2, 3, 4}:
+        await callback.answer("چیدمان ذخیره‌شده نامعتبر است.", show_alert=True)
+        return
+    lines = []
+    for index, url in enumerate(links):
+        label = _quick_button_label(url, index)
+        if color == "none":
+            lines.append(f"{label} | url | {url}")
+        else:
+            lines.append(f"{label} | url | {url} | {color}")
+    raw_rows = []
+    for index in range(0, len(lines), per_row):
+        raw_rows.append(" ;; ".join(lines[index : index + per_row]))
+    try:
+        updated = await studio_service.set_buttons_from_text(actor, draft_id, "\\n".join(raw_rows))
+    except ValidationError as exc:
+        await callback.answer(str(exc), show_alert=True)
+        return
+    await callback.answer("دکمه‌ها ذخیره شدند.")
+    await state.update_data(quick_links=[], quick_mode=None)
+    await _show_editor(callback, updated, state)
 
 
 @router.callback_query(F.data.startswith("studio:buttons_input:"))
