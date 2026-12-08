@@ -46,6 +46,9 @@ class FakeMessage:
     async def answer(self, text, **kwargs):
         self.responses.append((text, kwargs))
 
+    async def edit_text(self, text, **kwargs):
+        self.responses.append((text, kwargs))
+
 
 class FakeBot:
     id = 9001
