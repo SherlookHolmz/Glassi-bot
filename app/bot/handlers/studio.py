@@ -92,11 +92,20 @@ def _format_batch_result(result: PublishBatchResult, *, max_utf16: int = 3900) -
         if item.status == PublishAttemptStatus.SENT:
             ids = ", ".join(str(value) for value in item.telegram_message_ids)
             displayed_ids = ids or str(item.telegram_message_id or "—")
-            line = f"✅ <code>{escape(item.title)}</code> (message_id: <code>{escape(displayed_ids)}</code>)"
+            line = (
+                f"✅ <code>{escape(item.title)}</code> "
+                f"(message_id: <code>{escape(displayed_ids)}</code>)"
+            )
         elif item.status == PublishAttemptStatus.UNKNOWN:
-            line = f"⚠️ <code>{escape(item.title)}</code>: <code>{escape(item.error or 'وضعیت نامشخص')}</code>"
+            line = (
+                f"⚠️ <code>{escape(item.title)}</code>: "
+                f"<code>{escape(item.error or 'وضعیت نامشخص')}</code>"
+            )
         else:
-            line = f"❌ <code>{escape(item.title)}</code>: <code>{escape(item.error or 'ناموفق')}</code>"
+            line = (
+                f"❌ <code>{escape(item.title)}</code>: "
+                f"<code>{escape(item.error or 'ناموفق')}</code>"
+            )
         candidate = "\n".join([*lines, line])
         # Reserve room for a note when there are omitted destinations.
         if len(candidate.encode("utf-16-le")) // 2 > max_utf16 - 80:
