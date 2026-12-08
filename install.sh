@@ -143,7 +143,18 @@ fi
 info() { printf '%s  i  %s%s\n' "$C_CYAN" "$*" "$C_RESET"; }
 ok() { printf '%s  ✓  %s%s\n' "$C_GREEN" "$*" "$C_RESET"; }
 warn() { printf '%s  !  %s%s\n' "$C_YELLOW" "$*" "$C_RESET"; }
-die() { printf '%s  ✗  %s%s\n' "$C_RED" "$*" "$C_RESET" >&2; exit 1; }
+restore_previous_service() {
+  if [[ "$SERVICE_WAS_ACTIVE" == "1" && -f "$SERVICE_FILE" ]]; then
+    warn "$(t restore)"
+    systemctl start glassi-bot.service >/dev/null 2>&1 || true
+    SERVICE_WAS_ACTIVE=0
+  fi
+}
+die() {
+  printf '%s  ✗  %s%s\n' "$C_RED" "$*" "$C_RESET" >&2
+  restore_previous_service
+  exit 1
+}
 step() {
   CURRENT_STEP=$((CURRENT_STEP + 1))
   printf '\n%s[%02d] %s%s\n' "$C_BOLD$C_BLUE" "$CURRENT_STEP" "$1" "$C_RESET"
@@ -155,10 +166,7 @@ on_error() {
   local code=$?
   trap - ERR
   printf '\n%s  ✗  %s%s%d).\n' "$C_RED" "$(t failed)" "$C_RESET" "$code" >&2
-  if [[ "$SERVICE_WAS_ACTIVE" == "1" && -f "$SERVICE_FILE" ]]; then
-    warn "$(t restore)"
-    systemctl start glassi-bot.service >/dev/null 2>&1 || true
-  fi
+  restore_previous_service
   printf '%s\n' "$(t logs_hint)" >&2
   exit "$code"
 }
@@ -223,7 +231,7 @@ install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0750 "$DATA_DIR"
 if [[ -f "$DATA_DIR/glassi.db" ]]; then
   install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0700 "$DATA_DIR/backups"
   BACKUP_FILE="$DATA_DIR/backups/glassi-$(date +%Y%m%d-%H%M%S).db"
-  runuser -u "$SERVICE_USER" -- python3 - "$DATA_DIR/glassi.db" "$BACKUP_FILE" <<'PY'
+  python3 - "$DATA_DIR/glassi.db" "$BACKUP_FILE" <<'PY'
 import sqlite3
 import sys
 
@@ -235,6 +243,7 @@ finally:
     target.close()
     source.close()
 PY
+  chown "$SERVICE_USER:$SERVICE_GROUP" "$BACKUP_FILE"
   chmod 0600 "$BACKUP_FILE"
   ok "$(t backup_done)$BACKUP_FILE"
 fi
