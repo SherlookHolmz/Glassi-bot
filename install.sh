@@ -97,6 +97,12 @@ else
   ok "Python and the virtual environment are ready."
 fi
 
+PYTHON_VERSION="$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
+if ! python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'; then
+  die "Python 3.11 or newer is required (found $PYTHON_VERSION). Install a supported Python version, then run this installer again."
+fi
+ok "Python $PYTHON_VERSION meets the minimum requirement."
+
 if ! getent group "$SERVICE_GROUP" >/dev/null 2>&1; then
   groupadd --system "$SERVICE_GROUP"
 fi
@@ -118,9 +124,15 @@ else
   git_in_install_dir fetch --depth 1 origin "$BRANCH"
   git_in_install_dir checkout -B "$BRANCH" FETCH_HEAD
 fi
-chown -R "$SERVICE_USER:$SERVICE_GROUP" "$INSTALL_DIR" "$DATA_DIR"
+# Keep application source and Git metadata owned by root. The bot process
+# must not be able to alter code that a future root-run update will execute.
+chown -R root:root "$INSTALL_DIR"
+chmod -R go-w "$INSTALL_DIR"
+chown "$SERVICE_USER:$SERVICE_GROUP" "$DATA_DIR"
 
 info "Setting up Python and installing packages..."
+install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0750 "$INSTALL_DIR/.venv"
+chown -R "$SERVICE_USER:$SERVICE_GROUP" "$INSTALL_DIR/.venv"
 if [[ ! -x "$INSTALL_DIR/.venv/bin/python" ]]; then
   runuser -u "$SERVICE_USER" -- python3 -m venv "$INSTALL_DIR/.venv"
 fi
@@ -212,12 +224,20 @@ systemctl daemon-reload
 systemctl enable --now glassi-bot.service
 
 sleep 5
+ACTIVE_STATE="$(systemctl show -p ActiveState --value glassi-bot.service)"
+SUB_STATE="$(systemctl show -p SubState --value glassi-bot.service)"
+MAIN_PID="$(systemctl show -p MainPID --value glassi-bot.service)"
 RESTARTS="$(systemctl show -p NRestarts --value glassi-bot.service)"
-if systemctl is-active --quiet glassi-bot.service && [[ "$RESTARTS" == "0" ]]; then
-  ok "Glassi Bot is running."
+
+if [[ "$ACTIVE_STATE" == "active" && "$SUB_STATE" == "running" && "$MAIN_PID" =~ ^[1-9][0-9]*$ ]]; then
+  ok "Glassi Bot is running (PID $MAIN_PID)."
+  if [[ "$RESTARTS" =~ ^[0-9]+$ ]] && (( RESTARTS > 0 )); then
+    warn "The service restarted $RESTARTS time(s) during startup. Review its logs to confirm stability."
+    warn "Logs: journalctl -u glassi-bot -n 100 --no-pager"
+  fi
 else
   systemctl --no-pager --full status glassi-bot.service || true
-  die "The service did not start. Check: journalctl -u glassi-bot -n 50 --no-pager"
+  die "The service is not in a healthy running state. Check: journalctl -u glassi-bot -n 50 --no-pager"
 fi
 
 printf '\n%s========================================%s\n' "$GREEN" "$RESET"
