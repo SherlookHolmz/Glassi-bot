@@ -2,6 +2,7 @@ import pytest
 from aiogram.types import (\n    InlineKeyboardButton,\n    InlineKeyboardMarkup,\n    KeyboardButton,\n    ReplyKeyboardMarkup,\n)
 
 from app.i18n import (
+    I18nRequestMiddleware,
     _translate_markup,
     detect_language,
     reset_language_context,
@@ -63,6 +64,39 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
         reset_language_context(tokens)
     assert translated_reply.keyboard[0][0].text == "لغو"
     assert translated_reply.input_field_placeholder == "Select a channel or group"
+
+
+
+
+@pytest.mark.asyncio
+async def test_request_middleware_translates_private_ui_but_not_channel_content():
+    sent = []
+
+    async def make_request(bot, method):
+        sent.append(method)
+        return None
+
+    middleware = I18nRequestMiddleware()
+    tokens = set_language_context("en", 101)
+    try:
+        await middleware(
+            make_request,
+            object(),
+            SendMessage(
+                chat_id=101,
+                text="<b>استودیو ساخت پیام</b> <code>کانال اختصاصی</code>",
+            ),
+        )
+        await middleware(
+            make_request,
+            object(),
+            SendMessage(chat_id=-100123456, text="استودیو ساخت پیام"),
+        )
+    finally:
+        reset_language_context(tokens)
+
+    assert sent[0].text == "<b>Message Studio</b> <code>کانال اختصاصی</code>"
+    assert sent[1].text == "استودیو ساخت پیام"
 
 
 @pytest.mark.asyncio
