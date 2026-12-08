@@ -1,7 +1,7 @@
 import base64
 
-import pytest
 import httpx
+import pytest
 
 from app.config import Settings
 from app.services.gemini import GeminiError, GeminiService
