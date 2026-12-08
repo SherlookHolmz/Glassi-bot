@@ -576,7 +576,10 @@ async def quick_buttons_layout(
     color = data.get("quick_color", "none")
     labels = data.get("quick_labels")
     if not isinstance(labels, list) or len(labels) != len(links):
-        await callback.answer("اسم دکمه‌ها ثبت نشده است؛ ساخت دکمه را دوباره شروع کن.", show_alert=True)
+        await callback.answer(
+            "اسم دکمه‌ها ثبت نشده است؛ ساخت دکمه را دوباره شروع کن.",
+            show_alert=True,
+        )
         return
     rows = [labels[i : i + per_row] for i in range(0, len(labels), per_row)]
     preview = "\n".join("  |  ".join(row) for row in rows)
@@ -588,7 +591,7 @@ async def quick_buttons_layout(
             f"تعداد: {len(links)}\nرنگ: {color_label}\n"
             f"چیدمان: {per_row} دکمه در هر ردیف\n\n"
             f"<code>{escape(preview)}</code>\n\n"
-            "عنوان هر دکمه به‌صورت خودکار از دامنه لینک ساخته شده است. "
+            "عنوان‌ها همان اسم‌هایی هستند که وارد کردی. "
             "با تأیید، دکمه‌های فعلی این پیش‌نویس جایگزین می‌شوند.",
             reply_markup=quick_confirm_keyboard(
                 draft_id,
@@ -624,7 +627,10 @@ async def quick_buttons_confirm(
     color = data.get("quick_color", "none")
     labels = data.get("quick_labels")
     if not isinstance(labels, list) or len(labels) != len(links):
-        await callback.answer("اسم دکمه‌ها ثبت نشده است؛ دوباره شروع کن.", show_alert=True)
+        await callback.answer(
+            "اسم دکمه‌ها ثبت نشده است؛ دوباره شروع کن.",
+            show_alert=True,
+        )
         return
     if type(per_row) is not int or per_row not in {1, 2, 3, 4}:
         await callback.answer("چیدمان ذخیره‌شده نامعتبر است.", show_alert=True)
