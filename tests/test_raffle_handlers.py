@@ -148,7 +148,8 @@ async def test_prize_and_duration_create_channel_post():
 
     assert service.created["created_by_user_id"] == 55
     assert service.post_id == (12, 765)
-    assert "https://t.me/test_glassi_bot?start=raffle_12" in bot.sent[0]["reply_markup"].inline_keyboard[0][0].url
+    join_url = bot.sent[0]["reply_markup"].inline_keyboard[0][0].url
+    assert join_url == "https://t.me/test_glassi_bot?start=raffle_12"
     assert "زمان پایان" in bot.sent[0]["text"]
 
 
