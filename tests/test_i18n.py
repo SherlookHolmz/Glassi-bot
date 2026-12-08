@@ -1,7 +1,11 @@
 import pytest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from app.i18n import detect_language, translate_text
+from app.i18n import (
+    _translate_markup,
+    detect_language,
+    translate_text,
+)
 from app.services.users import UserService
 
 
@@ -18,16 +22,24 @@ def test_translation_is_applied_only_for_english_and_keeps_html():
     assert translate_text(source, "fa") == source
 
 
-def test_keyboard_labels_can_be_translated_without_changing_callback_data():
+def test_translation_does_not_rewrite_user_supplied_phrases():
+    # These phrases can legitimately appear in destination names, draft titles,
+    # captions, and message bodies. They must not be translated in isolation.
+    for source in ("کانال اختصاصی من", "فعال", "غیرفعال", "گروه دوستان"):
+        assert translate_text(source, "en") == source
+
+
+def test_keyboard_translation_changes_labels_but_preserves_callback_data():
     markup = InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="✨ ساخت پیام", callback_data="menu:studio")]
+            [InlineKeyboardButton(text="✨ ساخت پیام", callback_data="menu:studio")],
+            [InlineKeyboardButton(text="لغو", callback_data="destination:cancel")],
         ]
     )
-    # The same translation table is applied by the request middleware.
-    button = markup.inline_keyboard[0][0]
-    assert translate_text(button.text, "en") == "✨ Create message"
-    assert button.callback_data == "menu:studio"
+    translated = _translate_markup(markup)
+    assert translated.inline_keyboard[0][0].text == "✨ Create message"
+    assert translated.inline_keyboard[0][0].callback_data == "menu:studio"
+    assert translated.inline_keyboard[1][0].text == "لغو"
 
 
 @pytest.mark.asyncio
