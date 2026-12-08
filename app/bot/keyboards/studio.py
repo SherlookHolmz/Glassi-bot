@@ -148,11 +148,7 @@ def media_manager_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
             ]
         )
     rows.append(
-        [
-            InlineKeyboardButton(
-                text="⬅️ بازگشت به ویرایشگر", callback_data=f"studio:open:{draft.id}"
-            )
-        ]
+        [InlineKeyboardButton(text="⬅️ بازگشت به ویرایشگر", callback_data=f"studio:open:{draft.id}")]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

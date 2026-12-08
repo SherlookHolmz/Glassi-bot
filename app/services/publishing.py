@@ -542,8 +542,7 @@ class PublishingService:
         batch_key: str,
     ) -> PublishBatchResult:
         if not destination_ids or any(
-            isinstance(x, bool) or not isinstance(x, int) or x <= 0
-            for x in destination_ids
+            isinstance(x, bool) or not isinstance(x, int) or x <= 0 for x in destination_ids
         ):
             raise ValidationError("فهرست مقصدهای انتخابی نامعتبر است.")
         ordered_dest_ids = list(dict.fromkeys(destination_ids))
@@ -567,9 +566,7 @@ class PublishingService:
                 type(exc).__name__,
             )
             bot_lookup_error = (
-                str(exc)
-                if isinstance(exc, ValidationError)
-                else _friendly_telegram_error(exc)
+                str(exc) if isinstance(exc, ValidationError) else _friendly_telegram_error(exc)
             )
 
         for dest in destinations:

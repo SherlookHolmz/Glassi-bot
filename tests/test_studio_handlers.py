@@ -128,9 +128,7 @@ async def test_publish_continues_when_callback_acknowledgement_fails(database):
 
     draft = await studio_service.create_draft(owner, title="Callback failure")
     draft = await studio_service.set_text(owner, draft.id, "hello")
-    dest = await dest_service.add_chat(
-        FakeVerifyBot(), added_by_user_id=owner.id, chat_id=-987654
-    )
+    dest = await dest_service.add_chat(FakeVerifyBot(), added_by_user_id=owner.id, chat_id=-987654)
     token = "1234567890abcdef"
     await state.update_data(
         draft_id=draft.id,
