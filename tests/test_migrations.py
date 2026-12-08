@@ -38,6 +38,10 @@ def test_initial_alembic_migrations_on_fresh_database(tmp_path):
             row[0]
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
         }
+        template_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(message_templates)")
+        }
+        assert "media_json" in template_columns
         assert {
             "alembic_version",
             "fsm_records",
