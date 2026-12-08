@@ -19,6 +19,16 @@ from app.services.users import UserService
 logger = logging.getLogger(__name__)
 
 
+async def scheduled_publish_worker(bot: Bot, service) -> None:
+    """Poll the durable queue; the database, not this loop, owns scheduled state."""
+    while True:
+        try:
+            await service.process_due(bot)
+        except Exception:
+            logger.exception("Scheduled publishing worker iteration failed")
+        await asyncio.sleep(1)
+
+
 async def ensure_owner_account(sessions, owner_telegram_id: int) -> None:
     await UserService(sessions, owner_telegram_id).ensure_owner()
 
@@ -42,6 +52,7 @@ async def run_application(settings: Settings) -> None:
     server = None
     server_task: asyncio.Task[None] | None = None
     polling_task: asyncio.Task[None] | None = None
+    scheduled_task: asyncio.Task[None] | None = None
 
     try:
         await database.ping()
@@ -63,6 +74,10 @@ async def run_application(settings: Settings) -> None:
 
         bot = Bot(token=settings.telegram_bot_token.get_secret_value())  # type: ignore[union-attr]
         bot.session.middleware(I18nRequestMiddleware())
+        scheduled_task = asyncio.create_task(
+            scheduled_publish_worker(bot, dispatcher["scheduled_publish_service"]),
+            name="glassi-scheduled-publishing",
+        )
 
         if settings.web_enabled:
             import uvicorn
@@ -125,7 +140,13 @@ async def run_application(settings: Settings) -> None:
                     logger.exception("Error while requesting Telegram polling shutdown")
                     polling_task.cancel()
 
-            background_tasks = [task for task in (server_task, polling_task) if task is not None]
+            if scheduled_task is not None and not scheduled_task.done():
+                scheduled_task.cancel()
+            background_tasks = [
+                task
+                for task in (server_task, polling_task, scheduled_task)
+                if task is not None
+            ]
             if background_tasks:
                 results = await asyncio.gather(*background_tasks, return_exceptions=True)
                 for result in results:
