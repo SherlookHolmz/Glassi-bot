@@ -2,6 +2,9 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from sqlalchemy import update
+
+from app.db.models import Raffle
 from app.services.raffles import RaffleService
 from app.services.users import UserService
 
@@ -62,3 +65,48 @@ async def test_raffle_rejects_closed_or_unknown_raffle(database):
         username=None,
     )
     assert accepted is False
+
+
+
+@pytest.mark.asyncio
+async def test_raffle_announces_jackpot_winner_after_deadline(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    service = RaffleService(database.sessions)
+    raffle_id = await service.create(
+        created_by_user_id=owner.id,
+        channel_id=-100123456789,
+        channel_title="Test channel",
+        channel_username="test_channel",
+        prize="Premium gift",
+        closes_at=datetime.now(UTC) + timedelta(hours=1),
+    )
+    await service.claim_entry(
+        raffle_id,
+        telegram_user_id=303,
+        display_name="Winner <User>",
+        username="winner",
+    )
+    await service.complete_entry(raffle_id, 303, dice_value=64)
+
+    async with database.sessions.begin() as session:
+        await session.execute(
+            update(Raffle)
+            .where(Raffle.id == raffle_id)
+            .values(closes_at=datetime.now(UTC) - timedelta(seconds=1))
+        )
+
+    class FakeBot:
+        sent = []
+
+        async def send_message(self, chat_id, text, **kwargs):
+            self.sent.append((chat_id, text, kwargs))
+
+    bot = FakeBot()
+    assert await service.process_due(bot) == 1
+    assert len(bot.sent) == 1
+    assert "Winner &lt;User&gt;" in bot.sent[0][1]
+    assert "303" in bot.sent[0][1]
+    async with database.sessions() as session:
+        raffle = await session.get(Raffle, raffle_id)
+        assert raffle.status == "completed"
+        assert raffle.winner_user_id == 303
