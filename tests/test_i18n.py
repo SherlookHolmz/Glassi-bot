@@ -4,6 +4,8 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from app.i18n import (
     _translate_markup,
     detect_language,
+    reset_language_context,
+    set_language_context,
     translate_text,
 )
 from app.services.users import UserService
@@ -36,7 +38,11 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
             [InlineKeyboardButton(text="لغو", callback_data="destination:cancel")],
         ]
     )
-    translated = _translate_markup(markup)
+    tokens = set_language_context("en", 101)
+    try:
+        translated = _translate_markup(markup)
+    finally:
+        reset_language_context(tokens)
     assert translated.inline_keyboard[0][0].text == "✨ Create message"
     assert translated.inline_keyboard[0][0].callback_data == "menu:studio"
     assert translated.inline_keyboard[1][0].text == "لغو"
