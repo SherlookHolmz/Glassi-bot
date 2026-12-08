@@ -82,6 +82,9 @@ async def test_application_starts_recovers_batches_before_polling_and_closes_res
             events.append("publish-recovery")
             return 1
 
+        async def process_due(self, _bot):
+            return 0
+
     class FakeDispatcher:
         def __getitem__(self, key):
             if key == "publishing_service":
