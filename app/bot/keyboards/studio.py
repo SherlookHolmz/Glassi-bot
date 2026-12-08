@@ -85,6 +85,18 @@ def draft_content_keyboard(draft_id: int) -> InlineKeyboardMarkup:
                     callback_data=f"studio:buttons:{draft_id}",
                 )
             ],
+            [
+                InlineKeyboardButton(
+                    text="✨ نوشتن یا ویرایش متن با هوش مصنوعی",
+                    callback_data=f"studio:ai:text:{draft_id}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🎨 ساخت عکس با هوش مصنوعی",
+                    callback_data=f"studio:ai:image:{draft_id}",
+                )
+            ],
             [InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}")],
         ]
     )
