@@ -77,8 +77,6 @@ def test_initial_alembic_migrations_on_fresh_database(tmp_path):
     )
 
 
-
-
 def test_user_language_migration_preserves_existing_user_rows(tmp_path):
     database_path = tmp_path / "legacy-user-language.db"
     env = os.environ.copy()
