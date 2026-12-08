@@ -10,7 +10,7 @@ from app.bot.states import RaffleStates
 
 class FakeTelegramAPIError(TelegramAPIError):
     def __init__(self):
-        Exception.__init__(self, "simulated Telegram API error")
+        super().__init__(method=SimpleNamespace(), message="simulated Telegram API error")
 
 
 class FakeState:
