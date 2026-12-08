@@ -206,7 +206,7 @@ async def test_more_menu_callback_shows_grouped_settings():
     callback = FakeCallback(data="menu:more", message=message)
     await start.more_callback_handler(callback, OWNER)
     assert "تنظیمات و راهنما" in message.edits[0]
-    markup = message.edits[0][1]["reply_markup"]
+    markup = message.reply_markup
     callbacks = {button.callback_data for row in markup.inline_keyboard for button in row}
     assert "menu:language" in callbacks
     assert "menu:help" in callbacks
