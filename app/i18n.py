@@ -31,12 +31,8 @@ _TRANSLATIONS = {
     "به <b>Glassi Bot</b> خوش آمدی.": "Welcome to <b>Glassi Bot</b>.",
     "نقش شما: مالک": "Role: Owner",
     "نقش شما: مدیر": "Role: Admin",
-    (
-        "از منوی زیر برای ساخت پیام و مدیریت مقصدهای انتشار استف"
-        "اده کن."
-    ): (
-        "Use the menu below to create posts and manage publishin"
-        "g destinations."
+    ("از منوی زیر برای ساخت پیام و مدیریت مقصدهای انتشار استفاده کن."): (
+        "Use the menu below to create posts and manage publishing destinations."
     ),
     "<b>راهنمای Glassi Bot</b>": "<b>Glassi Bot Help</b>",
     "منوی اصلی": "Main menu",
@@ -79,48 +75,29 @@ _TRANSLATIONS = {
     " · فعال‌سازی": " · Activate",
     "بدون نام کاربری": "No username",
     "شناسه: ": "ID: ",
-    (
-        "هنوز مقصدی ثبت نشده است. از گزینه «افزودن مقصد» استفاده"
-        " کن."
-    ): (
-        "No destinations have been added yet. Use “Add destinati"
-        "on” to get started."
+    ("هنوز مقصدی ثبت نشده است. از گزینه «افزودن مقصد» استفاده کن."): (
+        "No destinations have been added yet. Use “Add destination” to get started."
     ),
     "مقصدهای ثبت‌شده: ": "Saved destinations: ",
     "فعال: ": "Active: ",
     " · غیرفعال: ": " · Inactive: ",
-    (
-        "برای فعال/غیرفعال‌کردن هر مقصد، دکمه آن را بزن."
-    ): (
+    ("برای فعال/غیرفعال‌کردن هر مقصد، دکمه آن را بزن."): (
         "Use a destination button to activate or deactivate it."
     ),
-    (
-        "برای ثبت مقصد، ابتدا ربات باید در آن کانال یا گروه عضو "
-        "و ادمین باشد."
-    ): (
-        "To add a destination, the bot must first join that chan"
-        "nel or group and be an administrator."
+    ("برای ثبت مقصد، ابتدا ربات باید در آن کانال یا گروه عضو و ادمین باشد."): (
+        "To add a destination, the bot must first join that channel or group and be an "
+        "administrator."
     ),
-    (
-        "از انتخابگر تلگرام استفاده کن؛ اگر کلاینتت از انتخابگر "
-        "پشتیبانی نمی‌کند، "
-    ): (
-        "Use Telegram’s chat picker. If your client does not sup"
-        "port it, use "
+    ("از انتخابگر تلگرام استفاده کن؛ اگر کلاینتت از انتخابگر پشتیبانی نمی‌کند، "): (
+        "Use Telegram’s chat picker. If your client does not support it, use "
     ),
-    (
-        "دستور /add_destination CHAT_ID [THREAD_ID] را وارد کن."
-    ): (
+    ("دستور /add_destination CHAT_ID [THREAD_ID] را وارد کن."): (
         "the /add_destination CHAT_ID [THREAD_ID] command."
     ),
-    (
-        "✅ مقصد با موفقیت ثبت و دسترسی ارسال آن بررسی شد."
-    ): (
+    ("✅ مقصد با موفقیت ثبت و دسترسی ارسال آن بررسی شد."): (
         "✅ Destination added and posting permissions verified."
     ),
-    (
-        "فرمت صحیح: /add_destination CHAT_ID [THREAD_ID]"
-    ): (
+    ("فرمت صحیح: /add_destination CHAT_ID [THREAD_ID]"): (
         "Usage: /add_destination CHAT_ID [THREAD_ID]"
     ),
     "شناسه چت معتبر نیست.": "Invalid chat ID.",
@@ -140,19 +117,11 @@ _TRANSLATIONS = {
     "دکمه‌ها: ": "Buttons: ",
     "پیش‌نمایش متن خام:": "Raw text preview:",
     "— ثبت نشده —": "— not set —",
-    (
-        "نکته: رنگ پس‌زمینه حباب پیام در تلگرام قابل تغییر نیست؛"
-        " "
-    ): (
-        "Note: Telegram does not allow changing message bubble b"
-        "ackgrounds; "
+    ("نکته: رنگ پس‌زمینه حباب پیام در تلگرام قابل تغییر نیست؛ "): (
+        "Note: Telegram does not allow changing message bubble backgrounds; "
     ),
-    (
-        "رنگ دکمه‌ها در حد پشتیبانی Bot API اعمال و در غیر این ص"
-        "ورت "
-    ): (
-        "button colors are applied when supported by the Bot API"
-        "; otherwise, "
+    ("رنگ دکمه‌ها در حد پشتیبانی Bot API اعمال و در غیر این صورت "): (
+        "button colors are applied when supported by the Bot API; otherwise, "
     ),
     "با ایموجی نمایش داده می‌شود.": "they are represented with emoji.",
     "قالب شخصی #": "Personal template #",
@@ -160,47 +129,31 @@ _TRANSLATIONS = {
     "انتشار با موفقیت کامل انجام شد": "Publishing completed successfully",
     "انتشار به‌صورت جزئی انجام شد": "Publishing partially completed",
     "انتشار در هیچ مقصدی موفق نبود": "Publishing failed for all destinations",
-    (
-        "انتشار نیازمند بررسی دستی است (وضعیت نامشخص)"
-    ): (
+    ("انتشار نیازمند بررسی دستی است (وضعیت نامشخص)"): (
         "Publishing requires manual review (status unknown)"
     ),
     "دسته انتشار در حال اجرا است": "Publishing batch is running",
-    (
-        "این درخواست تکراری بود؛ نتیجهٔ ذخیره‌شده بدون ارسال مجد"
-        "د نمایش داده شد."
-    ): (
-        "This was a duplicate request. The saved result is shown"
-        " without sending again."
+    ("این درخواست تکراری بود؛ نتیجهٔ ذخیره‌شده بدون ارسال مجدد نمایش داده شد."): (
+        "This was a duplicate request. The saved result is shown without sending again."
     ),
     "وضعیت نامشخص": "Unknown status",
     "ناموفق": "Failed",
-    (
-        " مقصد دیگر در این خلاصه نمایش داده نشد."
-    ): (
+    (" مقصد دیگر در این خلاصه نمایش داده نشد."): (
         " more destination(s) were omitted from this summary."
     ),
-    (
-        "یکی از قالب‌ها یا پیش‌نویس‌های اخیر را انتخاب کن:"
-    ): (
+    ("یکی از قالب‌ها یا پیش‌نویس‌های اخیر را انتخاب کن:"): (
         "Choose a template or one of your recent drafts:"
     ),
     "شناسه پیش‌نویس نامعتبر است.": "Invalid draft ID.",
     "پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.": "Draft not found or access denied.",
-    (
-        "عنوان جدید پیش‌نویس را بفرست (حداکثر ۱۲۰ کاراکتر):"
-    ): (
+    ("عنوان جدید پیش‌نویس را بفرست (حداکثر ۱۲۰ کاراکتر):"): (
         "Send the new draft title (up to 120 characters):"
     ),
-    (
-        "وضعیت ویرایش منقضی شده است؛ از /studio دوباره شروع کن."
-    ): (
+    ("وضعیت ویرایش منقضی شده است؛ از /studio دوباره شروع کن."): (
         "The editing session expired. Start again with /studio."
     ),
     "پیش‌نویس بایگانی شد.": "Draft archived.",
-    (
-        "✍️ متن پیام را بفرست (تگ‌های مجاز HTML تلگرام: "
-    ): (
+    ("✍️ متن پیام را بفرست (تگ‌های مجاز HTML تلگرام: "): (
         "✍️ Send the message text (allowed Telegram HTML tags: "
     ),
     "لطفاً متن اصلاح‌شده را بفرست.": "Please send the corrected text.",
@@ -208,12 +161,8 @@ _TRANSLATIONS = {
     "تعداد ردیف‌ها: ": "Rows: ",
     "دکمه‌ها را خط‌به‌خط بفرست": "Send buttons one per line",
     "برای دو دکمه در یک ردیف ": "For two buttons in the same row, ",
-    (
-        "از <code>;;</code> استفاده کن؛ دکمه‌های عمومی مجاز: لین"
-        "ک، ربات، کانال، WebApp"
-    ): (
-        "use <code>;;</code>. Supported button types: URL, bot, "
-        "channel, and WebApp"
+    ("از <code>;;</code> استفاده کن؛ دکمه‌های عمومی مجاز: لینک، ربات، کانال، WebApp"): (
+        "use <code>;;</code>. Supported button types: URL, bot, channel, and WebApp"
     ),
     "وب‌سایت": "Website",
     "شروع ربات": "Start bot",
@@ -224,47 +173,29 @@ _TRANSLATIONS = {
     "تعداد آیتم‌های فعلی: ": "Current items: ",
     "عکس، ویدئو یا فایل را ارسال کن": "Send a photo, video, or document",
     "فقط <code>file_id</code> ذخیره می‌شود.": "Only the <code>file_id</code> is stored.",
-    (
-        "برای ساخت آلبوم خروجی، رسانه‌ها را دانه به دانه بفرست و"
-        " در پایان "
-    ): (
+    ("برای ساخت آلبوم خروجی، رسانه‌ها را دانه به دانه بفرست و در پایان "): (
         "To create an album, send media items one by one, then "
     ),
-    (
-        "«بازگشت به ویرایشگر» را بزن (گروه‌بندی خودکار media_gro"
-        "up_id در این فاز فعال نیست)."
-    ): (
-        "choose “Back to editor” (automatic media_group_id group"
-        "ing is not available in this phase)."
+    ("«بازگشت به ویرایشگر» را بزن (گروه‌بندی خودکار media_group_id در این فاز فعال نیست)."): (
+        "choose “Back to editor” (automatic media_group_id grouping is not available in this "
+        "phase)."
     ),
     "رسانه ثبت شد": "Media saved",
     "تعداد کل: ": "Total: ",
     "نوع: ": "Type: ",
-    (
-        "می‌توانی رسانه بعدی را بفرستی یا دکمه بازگشت به ویرایشگ"
-        "ر را بزنی."
-    ): (
-        "You can send another media item or return to the editor"
-        "."
+    ("می‌توانی رسانه بعدی را بفرستی یا دکمه بازگشت به ویرایشگر را بزنی."): (
+        "You can send another media item or return to the editor."
     ),
-    (
-        "لطفاً عکس، ویدئو یا فایل بفرست یا دکمه بازگشت را بزن."
-    ): (
-        "Please send a photo, video, or document, or use the bac"
-        "k button."
+    ("لطفاً عکس، ویدئو یا فایل بفرست یا دکمه بازگشت را بزن."): (
+        "Please send a photo, video, or document, or use the back button."
     ),
     "رسانه‌ها پاک شدند.": "Media removed.",
     "تنظیم ذخیره شد.": "Setting saved.",
     "پیش‌نمایش در چت خصوصی ارسال شد.": "Preview sent to your private chat.",
-    (
-        "عنوان قالب شخصی جدید را بفرست (حداکثر ۱۲۰ کاراکتر):"
-    ): (
-        "Send a title for the new personal template (up to 120 c"
-        "haracters):"
+    ("عنوان قالب شخصی جدید را بفرست (حداکثر ۱۲۰ کاراکتر):"): (
+        "Send a title for the new personal template (up to 120 characters):"
     ),
-    (
-        "وضعیت عملیات منقضی شده است؛ از /studio دوباره شروع کن."
-    ): (
+    ("وضعیت عملیات منقضی شده است؛ از /studio دوباره شروع کن."): (
         "The operation expired. Start again with /studio."
     ),
     "قالب شخصی ": "Personal template ",
@@ -279,72 +210,41 @@ _TRANSLATIONS = {
     "متن HTML جدید قالب را بفرست:": "Send the new HTML template text:",
     "دکمه‌های جدید قالب را خط‌به‌خط بفرست": "Send the new template buttons, one per line",
     "قالب حذف شد.": "Template deleted.",
-    (
-        "لطفاً ورودی را به‌صورت متن ارسال کن یا دکمه بازگشت را ب"
-        "زن."
-    ): (
+    ("لطفاً ورودی را به‌صورت متن ارسال کن یا دکمه بازگشت را بزن."): (
         "Please send text or use the back button."
     ),
     "هیچ مقصد فعالی ثبت نشده است.": "No active destinations are configured.",
     "انتخاب مقصدهای انتشار": "Select publishing destinations",
-    (
-        "مقصدهای موردنظر را تیک بزن و سپس انتشار را تایید کن:"
-    ): (
+    ("مقصدهای موردنظر را تیک بزن و سپس انتشار را تایید کن:"): (
         "Select the destinations, then confirm publishing:"
     ),
-    (
-        "این درخواست منقضی یا خارج از مرحله انتشار است."
-    ): (
-        "This request has expired or is outside the publishing s"
-        "tep."
+    ("این درخواست منقضی یا خارج از مرحله انتشار است."): (
+        "This request has expired or is outside the publishing step."
     ),
     "درخواست انتخاب مقصد نامعتبر است.": "Invalid destination selection request.",
-    (
-        "نشست انتخاب مقصد منقضی یا نامعتبر است."
-    ): (
-        "The destination selection session has expired or is inv"
-        "alid."
+    ("نشست انتخاب مقصد منقضی یا نامعتبر است."): (
+        "The destination selection session has expired or is invalid."
     ),
     "این مقصد فعال نیست یا در دسترس نمی‌باشد.": "This destination is inactive or unavailable.",
-    (
-        "وضعیت انتخاب مقصد نامعتبر است؛ دوباره وارد مرحله انتشار"
-        " شو."
-    ): (
-        "Invalid destination selection state. Re-enter the publi"
-        "shing step."
+    ("وضعیت انتخاب مقصد نامعتبر است؛ دوباره وارد مرحله انتشار شو."): (
+        "Invalid destination selection state. Re-enter the publishing step."
     ),
-    (
-        "یکی از مقصدهای انتخاب‌شده دیگر فعال نیست؛ دوباره انتخاب"
-        " کن."
-    ): (
-        "A selected destination is no longer active. Please sele"
-        "ct again."
+    ("یکی از مقصدهای انتخاب‌شده دیگر فعال نیست؛ دوباره انتخاب کن."): (
+        "A selected destination is no longer active. Please select again."
     ),
-    (
-        "این درخواست انتشار منقضی یا قبلاً اجرا شده است."
-    ): (
-        "This publishing request has expired or has already been"
-        " processed."
+    ("این درخواست انتشار منقضی یا قبلاً اجرا شده است."): (
+        "This publishing request has expired or has already been processed."
     ),
     "درخواست انتشار نامعتبر است.": "Invalid publishing request.",
-    (
-        "شناسه دسته انتشار منقضی یا دست‌کاری شده است."
-    ): (
+    ("شناسه دسته انتشار منقضی یا دست‌کاری شده است."): (
         "The publishing batch ID has expired or was modified."
     ),
     "حداقل یک مقصد معتبر انتخاب کن.": "Select at least one valid destination.",
-    (
-        "برخی مقصدهای انتخاب‌شده دیگر فعال نیستند؛ لطفاً فهرست ر"
-        "ا دوباره بررسی کن."
-    ): (
-        "Some selected destinations are no longer active. Please"
-        " review the list."
+    ("برخی مقصدهای انتخاب‌شده دیگر فعال نیستند؛ لطفاً فهرست را دوباره بررسی کن."): (
+        "Some selected destinations are no longer active. Please review the list."
     ),
-    (
-        "در حال انتشار؛ نتیجه پس از اتمام نمایش داده می‌شود."
-    ): (
-        "Publishing… the result will appear when the operation f"
-        "inishes."
+    ("در حال انتشار؛ نتیجه پس از اتمام نمایش داده می‌شود."): (
+        "Publishing… the result will appear when the operation finishes."
     ),
     "➕ پیام جدید (خالی)": "➕ New blank message",
     "📣 قالب تبلیغاتی": "📣 Advertisement template",
@@ -383,60 +283,34 @@ _TRANSLATIONS = {
     "🗑 حذف قالب": "🗑 Delete template",
     "⚠️ #": "⚠️ #",
     "داده خراب": "corrupt data",
-    (
-        "یک خطای داخلی رخ داد. اطلاعات خطا ثبت شد؛ لطفاً دوباره "
-        "تلاش کن."
-    ): (
-        "An internal error occurred. Details were logged. Please"
-        " try again."
+    ("یک خطای داخلی رخ داد. اطلاعات خطا ثبت شد؛ لطفاً دوباره تلاش کن."): (
+        "An internal error occurred. Details were logged. Please try again."
     ),
-    (
-        "برای مدیریت Glassi Bot از گفت‌وگوی خصوصی ربات استفاده ک"
-        "ن."
-    ): (
+    ("برای مدیریت Glassi Bot از گفت‌وگوی خصوصی ربات استفاده کن."): (
         "Please use the bot's private chat to manage Glassi Bot."
     ),
-    (
-        "مدیریت فقط در گفت‌وگوی خصوصی ربات فعال است."
-    ): (
+    ("مدیریت فقط در گفت‌وگوی خصوصی ربات فعال است."): (
         "Management is available only in the bot's private chat."
     ),
-    (
-        "این ربات خصوصی است و دسترسی شما هنوز توسط مالک فعال نشد"
-        "ه است."
-    ): (
-        "This is a private bot. The owner has not granted you ac"
-        "cess yet."
+    ("این ربات خصوصی است و دسترسی شما هنوز توسط مالک فعال نشده است."): (
+        "This is a private bot. The owner has not granted you access yet."
     ),
     "درخواست انتخاب زبان معتبر نیست.": "Invalid language selection.",
     "انتخاب زبان ربات": "Change bot language",
-    (
-        "🔘 دکمه‌ها را خط‌به‌خط بفرست (برای دو دکمه در یک ردیف "
-    ): (
-        "🔘 Send buttons one per line (to place two buttons in o"
-        "ne row, "
+    ("🔘 دکمه‌ها را خط‌به‌خط بفرست (برای دو دکمه در یک ردیف "): (
+        "🔘 Send buttons one per line (to place two buttons in one row, "
     ),
-    (
-        "وب‌سایت | https://example.com ;; کانال | @mychannel"
-    ): (
+    ("وب‌سایت | https://example.com ;; کانال | @mychannel"): (
         "Website | https://example.com ;; Channel | @mychannel"
     ),
     "درخواست نامعتبر است.": "Invalid request.",
-    (
-        "🖼 عکس، ویدئو یا فایل را ارسال کن (فقط <code>file_id</c"
-        "ode> ذخیره می‌شود)."
-    ): (
-        "🖼 Send a photo, video, or document (only <code>file_id"
-        "</code> is stored)."
+    ("🖼 عکس، ویدئو یا فایل را ارسال کن (فقط <code>file_id</code> ذخیره می‌شود)."): (
+        "🖼 Send a photo, video, or document (only <code>file_id</code> is stored)."
     ),
     " · نوع: ": " · Type: ",
     " انتخاب قالب برای اعمال روی پیش‌نویس": " Choose a template to apply to this draft",
-    (
-        "دکمه‌های جدید قالب را خط‌به‌خط بفرست (لینک، ربات، کانال"
-        " یا WebApp):"
-    ): (
-        "Send the new template buttons one per line (URL, bot, c"
-        "hannel, or WebApp):"
+    ("دکمه‌های جدید قالب را خط‌به‌خط بفرست (لینک، ربات، کانال یا WebApp):"): (
+        "Send the new template buttons one per line (URL, bot, channel, or WebApp):"
     ),
     "🚀 انتخاب مقصدهای انتشار": "🚀 Select publishing destinations",
     "هنوز قالبی ثبت نکرده‌ای.": "No templates have been saved yet.",
