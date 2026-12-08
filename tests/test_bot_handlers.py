@@ -200,6 +200,21 @@ def test_main_menu_hides_admin_management_from_admins():
     assert "menu:admins" not in admin_more_callbacks
 
 
+@pytest.mark.asyncio
+async def test_more_menu_callback_shows_grouped_settings():
+    message = FakeMessage()
+    callback = FakeCallback(data="menu:more", message=message)
+    await start.more_callback_handler(callback, OWNER)
+    assert "تنظیمات و راهنما" in message.edits[0]
+    markup = message.edits[0][1]["reply_markup"]
+    callbacks = {
+        button.callback_data for row in markup.inline_keyboard for button in row
+    }
+    assert "menu:language" in callbacks
+    assert "menu:help" in callbacks
+    assert "menu:admins" in callbacks
+
+
 def test_destination_selector_and_list_keyboards():
     selector = destination_selector()
     assert selector.keyboard[0][0].request_chat.chat_is_channel is True
@@ -210,6 +225,7 @@ def test_destination_selector_and_list_keyboards():
     assert markup.inline_keyboard[0][0].callback_data == "destination:set-active:1:0"
     assert "🟢" in markup.inline_keyboard[0][0].text
     assert "⚪" in markup.inline_keyboard[1][0].text
+    assert markup.inline_keyboard[2][0].callback_data == "menu:add_destination"
 
 
 @pytest.mark.asyncio
