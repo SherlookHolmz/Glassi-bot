@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextvars import ContextVar
+import re
 from typing import Any
 
 from aiogram.client.session.middlewares.base import BaseRequestMiddleware
@@ -349,14 +350,27 @@ def reset_language_context(tokens: tuple[Any, Any]) -> None:
     _current_user_id.reset(user_token)
 
 
+_PROTECTED_HTML_RE = re.compile(r"(<(?:code|pre)(?:\\s[^>]*)?>.*?</(?:code|pre)>)", re.IGNORECASE | re.DOTALL)
+
+
 def translate_text(value: str, language: str | None = None) -> str:
     selected = language or current_language()
     if selected != "en" or not value:
         return value
-    result = value
-    for source, target in sorted(_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True):
-        result = result.replace(source, target)
-    return result
+
+    # Content intentionally wrapped in <code>/<pre> is user-authored or a
+    # literal command/example. Never translate it as part of the control UI.
+    parts = _PROTECTED_HTML_RE.split(value)
+    translated_parts = []
+    translations = sorted(_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
+    for part in parts:
+        if _PROTECTED_HTML_RE.fullmatch(part):
+            translated_parts.append(part)
+            continue
+        for source, target in translations:
+            part = part.replace(source, target)
+        translated_parts.append(part)
+    return "".join(translated_parts)
 
 
 def _translate_markup(markup: Any) -> Any:
@@ -379,7 +393,11 @@ def _translate_markup(markup: Any) -> Any:
             else:
                 translated_row.append(button)
         translated_rows.append(translated_row)
-    return markup.model_copy(update={field: translated_rows})
+    updates = {field: translated_rows}
+    placeholder = getattr(markup, "input_field_placeholder", None)
+    if isinstance(placeholder, str):
+        updates["input_field_placeholder"] = translate_text(placeholder)
+    return markup.model_copy(update=updates)
 
 
 class I18nRequestMiddleware(BaseRequestMiddleware):
