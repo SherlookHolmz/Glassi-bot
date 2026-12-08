@@ -111,6 +111,5 @@ async def test_raffle_announces_jackpot_winner_after_deadline(database):
         assert raffle.winner_user_id == 303
 
 
-
 def test_slot_machine_matching_reel_values_are_winning():
     assert set(WINNING_SLOT_VALUES) == {1, 22, 43, 64}
