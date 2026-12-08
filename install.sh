@@ -31,8 +31,8 @@ need_cmd() { command -v "$1" >/dev/null 2>&1 || die "Required command not found:
 
 on_error() {
   local code=$?
-  printf '\n%s[ERROR]%s نصب در خطی ناموفق شد (کد %s).\n' "$RED" "$RESET" "$code" >&2
-  printf 'برای بررسی بیشتر: journalctl -u glassi-bot -n 50 --no-pager\n' >&2
+  printf '\n%s[ERROR]%s Installation failed (exit code %s).\n' "$RED" "$RESET" "$code" >&2
+  printf 'For details, run: journalctl -u glassi-bot -n 50 --no-pager\n' >&2
   exit "$code"
 }
 trap on_error ERR
@@ -41,8 +41,8 @@ clear 2>/dev/null || true
 printf '%s\n' "========================================"
 printf '%s\n' "       Glassi Bot - Easy Installer"
 printf '%s\n' "========================================"
-printf '\nاین نصب‌کننده ربات را در مسیر جداگانه نصب می‌کند.\n'
-printf 'به وب‌سرور، پورت‌های ۸۰/۴۴۳، فایروال یا دیتابیس برنامه‌های دیگر دست نمی‌زند.\n\n'
+printf '\nThis installer keeps Glassi Bot in its own directory.\n'
+printf 'It does not change your web server, ports 80/443, firewall, or other databases.\n\n'
 
 [[ $EUID -eq 0 ]] || die "Please run this installer as root or with sudo."
 [[ -t 0 ]] || die "This installer needs an interactive terminal. Run it directly in your terminal."
@@ -128,8 +128,8 @@ runuser -u "$SERVICE_USER" -- "$INSTALL_DIR/.venv/bin/python" -m pip install --d
 runuser -u "$SERVICE_USER" -- "$INSTALL_DIR/.venv/bin/python" -m pip check
 
 if [[ ! -f "$ENV_FILE" ]]; then
-  printf '\n%sاطلاعات اولیه ربات%s\n' "$BLUE" "$RESET"
-  printf 'توکن را از ربات @BotFather دریافت کنید. هنگام تایپ، توکن نمایش داده نمی‌شود.\n'
+  printf '\n%sBot setup%s\n' "$BLUE" "$RESET"
+  printf 'Get your bot token from @BotFather. Your token stays hidden while typing.\n'
   while :; do
     read -r -s -p "Telegram bot token: " BOT_TOKEN
     printf '\n'
@@ -221,8 +221,8 @@ else
 fi
 
 printf '\n%s========================================%s\n' "$GREEN" "$RESET"
-printf '%s نصب Glassi Bot با موفقیت تمام شد! %s\n' "$GREEN" "$RESET"
-printf 'برای دیدن وضعیت:  systemctl status glassi-bot\n'
-printf 'برای دیدن گزارش:  journalctl -u glassi-bot -f\n'
-printf 'برای توقف ربات:   systemctl stop glassi-bot\n'
-printf '\nاکنون در تلگرام به ربات خود پیام /start بدهید.\n'
+printf '%s Glassi Bot was installed successfully! %s\n' "$GREEN" "$RESET"
+printf 'Check status:  systemctl status glassi-bot\n'
+printf 'View logs:     journalctl -u glassi-bot -f\n'
+printf 'Stop the bot:  systemctl stop glassi-bot\n'
+printf '\nNow open your bot in Telegram and send /start.\n'
