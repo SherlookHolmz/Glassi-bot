@@ -429,7 +429,10 @@ async def receive_quick_links(
         return
     await state.update_data(quick_links=links)
     if data.get("quick_mode") == "colored":
-        await message.answer("🎨 رنگ دکمه‌ها را انتخاب کن:", reply_markup=quick_color_keyboard(draft_id))
+        await message.answer(
+            "🎨 رنگ دکمه‌ها را انتخاب کن:",
+            reply_markup=quick_color_keyboard(draft_id),
+        )
     else:
         await message.answer(
             f"✅ {len(links)} لینک پیدا شد. چند دکمه در هر ردیف باشد؟",
@@ -496,7 +499,10 @@ async def quick_buttons_layout(
             f"<code>{escape(preview)}</code>\n\n"
             "عنوان هر دکمه به‌صورت خودکار از دامنه لینک ساخته شده است. "
             "با تأیید، دکمه‌های فعلی این پیش‌نویس جایگزین می‌شوند.",
-            reply_markup=quick_confirm_keyboard(draft_id),
+            reply_markup=quick_confirm_keyboard(
+                draft_id,
+                mode=data.get("quick_mode", "colored"),
+            ),
             parse_mode="HTML",
         )
 
@@ -511,7 +517,12 @@ async def quick_buttons_confirm(
     draft_id = _parse_positive_int((callback.data or "").rsplit(":", 1)[-1])
     data = await state.get_data()
     links = data.get("quick_links")
-    if draft_id is None or data.get("draft_id") != draft_id or not isinstance(links, list) or not links:
+    if (
+        draft_id is None
+        or data.get("draft_id") != draft_id
+        or not isinstance(links, list)
+        or not links
+    ):
         await callback.answer("مرحله ساخت دکمه منقضی شده است.", show_alert=True)
         return
     draft = await studio_service.get_draft(actor, draft_id)
