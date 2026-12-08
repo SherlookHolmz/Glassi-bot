@@ -28,7 +28,7 @@ def _format_destination(item: DestinationInfo) -> str:
     username = f"@{item.username}" if item.username else "بدون نام کاربری"
     topic = f" · Topic ID: {item.message_thread_id}" if item.message_thread_id else ""
     return (
-        f"<b>{escape(item.title)}</b>\n"
+        f"<b><code>{escape(item.title)}</code></b>\n"
         f"نوع: {kind}\n"
         f"شناسه: <code>{item.chat_id}</code>\n"
         f"{escape(username)}{escape(topic)}\n"
