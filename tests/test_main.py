@@ -65,6 +65,9 @@ async def test_application_starts_recovers_batches_before_polling_and_closes_res
             events.append("storage-closed")
 
     class FakeSession:
+        def middleware(self, middleware):
+            events.append(("request-middleware-registered", type(middleware).__name__))
+
         async def close(self):
             events.append("bot-session-closed")
 
@@ -182,6 +185,9 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
             events.append("storage-closed")
 
     class FakeSession:
+        def middleware(self, middleware):
+            events.append(("request-middleware-registered", type(middleware).__name__))
+
         async def close(self):
             events.append("bot-session-closed")
 
@@ -273,6 +279,9 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
             events.append("storage-closed")
 
     class BrokenSession:
+        def middleware(self, middleware):
+            events.append(("request-middleware-registered", type(middleware).__name__))
+
         async def close(self):
             events.append("bot-session-close-failed")
             raise RuntimeError("simulated close failure")
