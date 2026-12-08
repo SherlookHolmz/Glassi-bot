@@ -18,6 +18,8 @@ from app.bot.keyboards.studio import (
     cancel_template_step_keyboard,
     destination_picker_keyboard,
     draft_editor_keyboard,
+    draft_content_keyboard,
+    draft_options_keyboard,
     media_manager_keyboard,
     studio_entry_keyboard,
     template_detail_keyboard,
@@ -60,9 +62,8 @@ def _draft_summary(draft: DraftInfo) -> str:
         f"نوع محتوا: <code>{draft.content_type.value}</code> | رسانه: {media_count} | "
         f"دکمه‌ها: {btn_count} در {len(draft.buttons)} ردیف\n"
         f"پیش‌نمایش متن خام:\n<code>{text_preview}</code>\n\n"
-        "<i>نکته: رنگ پس‌زمینه حباب پیام در تلگرام قابل تغییر نیست؛ "
-        "رنگ دکمه‌ها در حد پشتیبانی Bot API اعمال و در غیر این صورت "
-        "با ایموجی نمایش داده می‌شود.</i>"
+        "<i>از «ویرایش متن و عکس» برای افزودن محتوا و دکمه لینک‌دار استفاده کن؛ "
+        "بعد پیش‌نمایش را ببین و در صورت آماده‌بودن منتشر کن.</i>"
     )
 
 
@@ -153,7 +154,11 @@ async def _render_entry(
     studio_service: MessageStudioService,
 ) -> None:
     drafts = await studio_service.list_drafts(actor)
-    text = "<b>✨ استودیو ساخت پیام</b>\nیکی از قالب‌ها یا پیش‌نویس‌های اخیر را انتخاب کن:"
+    text = (
+        "<b>✨ ساخت و مدیریت پیام</b>\n"
+        "برای شروع «ساخت پیام جدید» را بزن. اگر قبلاً پیامی ساخته‌ای، "
+        "از فهرست پایین همان را ادامه بده."
+    )
     markup = studio_entry_keyboard(drafts)
     target_message = getattr(target, "message", None)
     if target_message is None:
@@ -281,6 +286,46 @@ async def archive_draft_callback(
     await state.clear()
     await callback.answer("پیش‌نویس بایگانی شد.")
     await _render_entry(callback, actor, studio_service)
+
+
+@router.callback_query(F.data.startswith("studio:content:"))
+async def open_content_menu_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    draft = await studio_service.get_draft(actor, draft_id) if draft_id else None
+    if draft is None:
+        await callback.answer("پیام پیدا نشد.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>✍️ محتوای پیام #{draft.id}</b>\\nاینجا متن، عکس و دکمه لینک‌دار را مدیریت کن:",
+            reply_markup=draft_content_keyboard(draft.id),
+            parse_mode="HTML",
+        )
+
+
+@router.callback_query(F.data.startswith("studio:options:"))
+async def open_options_menu_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").split(":")[-1])
+    draft = await studio_service.get_draft(actor, draft_id) if draft_id else None
+    if draft is None:
+        await callback.answer("پیام پیدا نشد.", show_alert=True)
+        return
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            f"<b>⚙️ تنظیمات پیام #{draft.id}</b>\\nقالب، عنوان و تنظیمات انتشار را از اینجا تغییر بده:",
+            reply_markup=draft_options_keyboard(draft),
+            parse_mode="HTML",
+        )
 
 
 @router.callback_query(F.data.startswith("studio:edit_text:"))
