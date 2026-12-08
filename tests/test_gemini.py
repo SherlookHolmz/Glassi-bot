@@ -101,7 +101,6 @@ async def test_gemini_service_requires_an_api_key():
         await service.generate_text("سلام")
 
 
-
 @pytest.mark.asyncio
 async def test_gemini_rate_limit_has_safe_user_error(monkeypatch):
     class RateLimitedResponse:
