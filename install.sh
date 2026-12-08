@@ -297,7 +297,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
     [[ "$OWNER_ID" =~ ^[0-9]{5,15}$ ]] && break
     warn "$(t owner_invalid)"
   done
-  read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\\n'
+  read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\n'
   if [[ -n "$GEMINI_API_KEY" && ( ${#GEMINI_API_KEY} -lt 20 || "$GEMINI_API_KEY" =~ [[:space:]] ) ]]; then
     die "Gemini API key format looks invalid. Use the key from Google AI Studio."
   fi
@@ -335,12 +335,12 @@ else
   install -d -o root -g "$SERVICE_GROUP" -m 0750 "$CONFIG_DIR"
   chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
   if ! grep -q '^GEMINI_API_KEY=.' "$ENV_FILE"; then
-    read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\\n'
+    read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\n'
     if [[ -n "$GEMINI_API_KEY" && ( ${#GEMINI_API_KEY} -lt 20 || "$GEMINI_API_KEY" =~ [[:space:]] ) ]]; then
       die "Gemini API key format looks invalid. Use the key from Google AI Studio."
     fi
     OLD_UMASK="$(umask)"; umask 077
-    printf '\\nGEMINI_API_KEY=%s\\n' "$GEMINI_API_KEY" >> "$ENV_FILE"
+    printf '\nGEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> "$ENV_FILE"
     umask "$OLD_UMASK"
     unset GEMINI_API_KEY
     chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
