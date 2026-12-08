@@ -74,7 +74,7 @@ class RaffleService:
         display_name: str,
         username: str | None,
     ) -> bool:
-        now = datetime.now(UTC).replace(tzinfo=None)
+        now = datetime.now(UTC)
         try:
             async with self._sessions.begin() as session:
                 raffle = await session.scalar(
@@ -137,7 +137,7 @@ class RaffleService:
         closed = 0
         for _ in range(limit):
             async with self._sessions.begin() as session:
-                now = datetime.now(UTC).replace(tzinfo=None)
+                now = datetime.now(UTC)
                 raffle = await session.scalar(
                     select(Raffle)
                     .where(Raffle.status.in_({"open", "closing"}), Raffle.closes_at <= now)
