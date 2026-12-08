@@ -345,7 +345,11 @@ async def test_inactive_or_missing_destination_rejected(database):
         )
     with pytest.raises(ValidationError, match="پیدا نشد"):
         await publishing.publish_draft(
-            bot, actor=owner, draft_id=draft.id, destination_ids=[9999], batch_key="missing-publish-0001"
+            bot,
+            actor=owner,
+            draft_id=draft.id,
+            destination_ids=[9999],
+            batch_key="missing-publish-0001",
         )
 
 
