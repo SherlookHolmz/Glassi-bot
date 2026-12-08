@@ -509,7 +509,7 @@ def reset_language_context(tokens: tuple[Any, Any]) -> None:
 
 
 _PROTECTED_HTML_RE = re.compile(
-    r"(<(?:code|pre)(?:\\s[^>]*)?>.*?</(?:code|pre)>)",
+    r"(<(?:code|pre)(?:\s[^>]*)?>.*?</(?:code|pre)>)",
     re.IGNORECASE | re.DOTALL,
 )
 
