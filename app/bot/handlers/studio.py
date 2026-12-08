@@ -52,7 +52,7 @@ def _draft_summary(draft: DraftInfo) -> str:
     text_preview = escape((draft.text_html or "— ثبت نشده —")[:180])
     return (
         f"<b>✨ استودیو پیام — پیش‌نویس #{draft.id}</b>\n"
-        f"عنوان: {escape(draft.title)}\n"
+        f"عنوان: <code>{escape(draft.title)}</code>\n"
         f"نوع محتوا: <code>{draft.content_type.value}</code> | رسانه: {media_count} | "
         f"دکمه‌ها: {btn_count} در {len(draft.buttons)} ردیف\n"
         f"پیش‌نمایش متن خام:\n<code>{text_preview}</code>\n\n"
@@ -67,7 +67,7 @@ def _template_summary(tpl: TemplateInfo) -> str:
     preview = escape((tpl.text_html or "— ثبت نشده —")[:200])
     return (
         f"<b>📄 قالب شخصی #{tpl.id}</b>\n"
-        f"عنوان: {escape(tpl.title)}\n"
+        f"عنوان: <code>{escape(tpl.title)}</code>\n"
         f"دکمه‌ها: {btn_count} در {len(tpl.buttons)} ردیف\n"
         f"متن:\n<code>{preview}</code>"
     )
@@ -92,11 +92,20 @@ def _format_batch_result(result: PublishBatchResult, *, max_utf16: int = 3900) -
         if item.status == PublishAttemptStatus.SENT:
             ids = ", ".join(str(value) for value in item.telegram_message_ids)
             displayed_ids = ids or str(item.telegram_message_id or "—")
-            line = f"✅ {escape(item.title)} (message_id: <code>{escape(displayed_ids)}</code>)"
+            line = (
+                f"✅ <code>{escape(item.title)}</code> "
+                f"(message_id: <code>{escape(displayed_ids)}</code>)"
+            )
         elif item.status == PublishAttemptStatus.UNKNOWN:
-            line = f"⚠️ {escape(item.title)}: {escape(item.error or 'وضعیت نامشخص')}"
+            line = (
+                f"⚠️ <code>{escape(item.title)}</code>: "
+                f"<code>{escape(item.error or 'وضعیت نامشخص')}</code>"
+            )
         else:
-            line = f"❌ {escape(item.title)}: {escape(item.error or 'ناموفق')}"
+            line = (
+                f"❌ <code>{escape(item.title)}</code>: "
+                f"<code>{escape(item.error or 'ناموفق')}</code>"
+            )
         candidate = "\n".join([*lines, line])
         # Reserve room for a note when there are omitted destinations.
         if len(candidate.encode("utf-16-le")) // 2 > max_utf16 - 80:

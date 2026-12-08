@@ -20,6 +20,7 @@ class UserIdentity:
     username: str | None
     first_name: str
     last_name: str | None
+    language: str = "fa"
 
 
 class UserService:
@@ -77,6 +78,23 @@ class UserService:
                 )
             )
             return self._identity(account) if account is not None else None
+
+    async def set_language(self, telegram_user_id: int, language: str) -> UserIdentity:
+        if language not in {"fa", "en"}:
+            raise ValueError("Language must be either 'fa' or 'en'")
+        async with self._sessions.begin() as session:
+            account = await session.scalar(
+                select(UserAccount).where(
+                    UserAccount.telegram_user_id == telegram_user_id,
+                    UserAccount.is_active.is_(True),
+                )
+            )
+            if account is None:
+                raise LookupError("Active user account not found")
+            account.language = language
+            await session.flush()
+            identity = self._identity(account)
+        return identity
 
     async def touch_profile(
         self,
@@ -167,4 +185,5 @@ class UserService:
             username=account.username,
             first_name=account.first_name,
             last_name=account.last_name,
+            language=account.language if account.language in {"fa", "en"} else "fa",
         )

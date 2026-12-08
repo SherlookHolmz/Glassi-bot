@@ -4,6 +4,8 @@ import os
 import sqlite3
 import stat
 import subprocess
+
+import pytest
 import sys
 from contextlib import closing
 
@@ -73,6 +75,49 @@ def test_initial_alembic_migrations_on_fresh_database(tmp_path):
         capture_output=True,
         text=True,
     )
+
+
+def test_user_language_migration_preserves_existing_user_rows(tmp_path):
+    database_path = tmp_path / "legacy-user-language.db"
+    env = os.environ.copy()
+    env["DATABASE_URL"] = f"sqlite+aiosqlite:///{database_path}"
+
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "0003_message_studio"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    with closing(sqlite3.connect(database_path)) as connection:
+        connection.execute(
+            "INSERT INTO user_accounts (telegram_user_id, role, first_name) VALUES (?, ?, ?)",
+            (123456, "owner", "Existing Owner"),
+        )
+        connection.commit()
+
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+    with closing(sqlite3.connect(database_path)) as connection:
+        row = connection.execute(
+            (
+                "SELECT telegram_user_id, first_name, language "
+                "FROM user_accounts WHERE telegram_user_id = ?"
+            ),
+            (123456,),
+        ).fetchone()
+        assert row == (123456, "Existing Owner", "auto")
+        with pytest.raises(sqlite3.IntegrityError):
+            connection.execute(
+                "INSERT INTO user_accounts (telegram_user_id, role, first_name, language) "
+                "VALUES (?, ?, ?, ?)",
+                (123457, "admin", "Invalid Language", "de"),
+            )
 
 
 def test_boolean_server_defaults_compile_for_postgresql():
