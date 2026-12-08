@@ -11,7 +11,6 @@ from app.bot.keyboards.destinations import (
     destination_list,
     destination_selector,
 )
-from app.bot.keyboards.main_menu import back_to_menu
 from app.services.destinations import DestinationError, DestinationInfo, DestinationService
 from app.services.users import UserIdentity
 
