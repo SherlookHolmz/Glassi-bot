@@ -1,5 +1,5 @@
 import pytest
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import (\n    InlineKeyboardButton,\n    InlineKeyboardMarkup,\n    KeyboardButton,\n    ReplyKeyboardMarkup,\n)
 
 from app.i18n import (
     _translate_markup,
@@ -29,6 +29,10 @@ def test_translation_does_not_rewrite_user_supplied_phrases():
     # captions, and message bodies. They must not be translated in isolation.
     for source in ("کانال اختصاصی من", "فعال", "غیرفعال", "گروه دوستان"):
         assert translate_text(source, "en") == source
+    assert translate_text("استودیو ساخت پیام", "en") == "Message Studio"
+    assert translate_text("<code>استودیو ساخت پیام</code>", "en") == (
+        "<code>استودیو ساخت پیام</code>"
+    )
 
 
 def test_keyboard_translation_changes_labels_but_preserves_callback_data():
@@ -46,6 +50,15 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
     assert translated.inline_keyboard[0][0].text == "✨ Create message"
     assert translated.inline_keyboard[0][0].callback_data == "menu:studio"
     assert translated.inline_keyboard[1][0].text == "لغو"
+
+    reply_markup = ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text="لغو")]],
+        input_field_placeholder="کانال یا گروهی را انتخاب کن",
+        resize_keyboard=True,
+    )
+    translated_reply = _translate_markup(reply_markup)
+    assert translated_reply.keyboard[0][0].text == "لغو"
+    assert translated_reply.input_field_placeholder == "Select a channel or group"
 
 
 @pytest.mark.asyncio
