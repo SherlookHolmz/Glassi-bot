@@ -6,6 +6,7 @@ class MessageStudioStates(StatesGroup):
     waiting_title = State()
     waiting_text = State()
     waiting_buttons = State()
+    waiting_quick_links = State()
     waiting_media = State()
     selecting_destinations = State()
     waiting_template_save_title = State()
