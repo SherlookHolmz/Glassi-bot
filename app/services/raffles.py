@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from html import escape
 import logging
 import secrets
 from typing import Any
@@ -85,15 +86,29 @@ class RaffleService:
                 )
                 if raffle is None:
                     return False
-                session.add(
-                    RaffleEntry(
-                        raffle_id=raffle_id,
-                        telegram_user_id=telegram_user_id,
-                        display_name=display_name[:256],
-                        username=username[:64] if username else None,
-                        status="rolling",
+                existing = await session.scalar(
+                    select(RaffleEntry).where(
+                        RaffleEntry.raffle_id == raffle_id,
+                        RaffleEntry.telegram_user_id == telegram_user_id,
                     )
                 )
+                if existing is not None:
+                    if existing.status != "failed":
+                        return False
+                    existing.status = "rolling"
+                    existing.dice_value = None
+                    existing.display_name = display_name[:256]
+                    existing.username = username[:64] if username else None
+                else:
+                    session.add(
+                        RaffleEntry(
+                            raffle_id=raffle_id,
+                            telegram_user_id=telegram_user_id,
+                            display_name=display_name[:256],
+                            username=username[:64] if username else None,
+                            status="rolling",
+                        )
+                    )
                 await session.flush()
             return True
         except IntegrityError:
@@ -143,6 +158,7 @@ class RaffleService:
                 prize = raffle.prize
 
             async with self._sessions.begin() as session:
+                raffle = await session.get(Raffle, raffle_id)
                 entries = list(
                     (
                         await session.scalars(
@@ -154,11 +170,21 @@ class RaffleService:
                         )
                     ).all()
                 )
-                winner = secrets.choice(entries) if entries else None
+                winner = None
+                if raffle is not None and raffle.winner_user_id is not None:
+                    winner = next(
+                        (
+                            entry
+                            for entry in entries
+                            if entry.telegram_user_id == raffle.winner_user_id
+                        ),
+                        None,
+                    )
+                if winner is None and entries:
+                    winner = secrets.choice(entries)
                 winner_user_id = winner.telegram_user_id if winner is not None else None
                 winner_display_name = winner.display_name if winner is not None else None
-                raffle = await session.get(Raffle, raffle_id)
-                if raffle is not None:
+                if raffle is not None and raffle.winner_user_id is None:
                     raffle.winner_user_id = winner_user_id
                     raffle.winner_display_name = winner_display_name
                 participant_count = len(
@@ -172,13 +198,11 @@ class RaffleService:
             if winner is None:
                 announcement = (
                     f"🎁 <b>قرعه‌کشی پایان یافت</b>\n"
-                    f"جایزه: {prize}\n"
+                    f"جایزه: {escape(prize)}\n"
                     f"شرکت‌کنندگان: {participant_count}\n\n"
                     "این بار کسی به جک‌پات نرسید؛ برنده‌ای اعلام نشد."
                 )
             else:
-                from html import escape
-
                 announcement = (
                     f"🎉 <b>برنده قرعه‌کشی مشخص شد!</b>\n"
                     f"جایزه: {prize}\n"
