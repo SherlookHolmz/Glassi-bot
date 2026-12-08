@@ -56,7 +56,11 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
         input_field_placeholder="کانال یا گروهی را انتخاب کن",
         resize_keyboard=True,
     )
-    translated_reply = _translate_markup(reply_markup)
+    tokens = set_language_context("en", 101)
+    try:
+        translated_reply = _translate_markup(reply_markup)
+    finally:
+        reset_language_context(tokens)
     assert translated_reply.keyboard[0][0].text == "لغو"
     assert translated_reply.input_field_placeholder == "Select a channel or group"
 
