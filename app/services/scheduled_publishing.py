@@ -89,6 +89,16 @@ class ScheduledPublishService:
                 status=row.status,
             )
 
+    async def recover_interrupted(self) -> int:
+        """Return claimed jobs to the queue after an unclean process shutdown."""
+        async with self._sessions.begin() as session:
+            result = await session.execute(
+                update(ScheduledPublish)
+                .where(ScheduledPublish.status == "sending")
+                .values(status="pending")
+            )
+            return result.rowcount or 0
+
     async def process_due(self, bot: Any, *, limit: int = 10) -> int:
         processed = 0
         for _ in range(limit):
