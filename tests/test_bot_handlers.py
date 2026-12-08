@@ -186,8 +186,18 @@ def test_main_menu_hides_admin_management_from_admins():
     admin_menu = start.main_menu(ADMIN)
     owner_callbacks = {button.callback_data for row in owner_menu.inline_keyboard for button in row}
     admin_callbacks = {button.callback_data for row in admin_menu.inline_keyboard for button in row}
-    assert "menu:admins" in owner_callbacks
-    assert "menu:admins" not in admin_callbacks
+    assert owner_callbacks == admin_callbacks
+    assert "menu:more" in owner_callbacks
+    owner_more = start.more_menu(OWNER)
+    admin_more = start.more_menu(ADMIN)
+    owner_more_callbacks = {
+        button.callback_data for row in owner_more.inline_keyboard for button in row
+    }
+    admin_more_callbacks = {
+        button.callback_data for row in admin_more.inline_keyboard for button in row
+    }
+    assert "menu:admins" in owner_more_callbacks
+    assert "menu:admins" not in admin_more_callbacks
 
 
 def test_destination_selector_and_list_keyboards():
@@ -196,7 +206,7 @@ def test_destination_selector_and_list_keyboards():
     assert selector.keyboard[1][0].request_chat.chat_is_channel is False
 
     markup = destination_list([make_destination(), make_destination(2, active=False)])
-    assert len(markup.inline_keyboard) == 3
+    assert len(markup.inline_keyboard) == 4
     assert markup.inline_keyboard[0][0].callback_data == "destination:set-active:1:0"
     assert "🟢" in markup.inline_keyboard[0][0].text
     assert "⚪" in markup.inline_keyboard[1][0].text
