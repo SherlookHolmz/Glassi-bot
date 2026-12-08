@@ -59,6 +59,12 @@ class RaffleService:
                 raise RaffleError("قرعه‌کشی پیدا نشد.")
             row.post_message_id = message_id
 
+    async def mark_failed(self, raffle_id: int) -> None:
+        async with self._sessions.begin() as session:
+            row = await session.get(Raffle, raffle_id)
+            if row is not None and row.status == "open":
+                row.status = "failed"
+
     async def claim_entry(
         self,
         raffle_id: int,
