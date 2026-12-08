@@ -57,9 +57,7 @@ def draft_editor_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
     silent_label = "🔕 بی‌صدا: روشن" if draft.disable_notification else "🔔 بی‌صدا: خاموش"
     rows = [
         [
-            InlineKeyboardButton(
-                text="✍️ متن / HTML", callback_data=f"studio:edit_text:{draft.id}"
-            ),
+            InlineKeyboardButton(text="✍️ متن / HTML", callback_data=f"studio:edit_text:{draft.id}"),
             InlineKeyboardButton(
                 text="🔘 دکمه‌های شیشه‌ای", callback_data=f"studio:buttons:{draft.id}"
             ),
@@ -112,15 +110,11 @@ def buttons_manager_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
         ]
         if idx > 0:
             controls.append(
-                InlineKeyboardButton(
-                    text="⬆️", callback_data=f"studio:btn_mv:{draft.id}:{idx}:-1"
-                )
+                InlineKeyboardButton(text="⬆️", callback_data=f"studio:btn_mv:{draft.id}:{idx}:-1")
             )
         if idx + 1 < len(draft.buttons):
             controls.append(
-                InlineKeyboardButton(
-                    text="⬇️", callback_data=f"studio:btn_mv:{draft.id}:{idx}:1"
-                )
+                InlineKeyboardButton(text="⬇️", callback_data=f"studio:btn_mv:{draft.id}:{idx}:1")
             )
         rows.append(controls)
     if draft.buttons:
@@ -132,11 +126,7 @@ def buttons_manager_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
             ]
         )
     rows.append(
-        [
-            InlineKeyboardButton(
-                text="⬅️ بازگشت به ویرایشگر", callback_data=f"studio:open:{draft.id}"
-            )
-        ]
+        [InlineKeyboardButton(text="⬅️ بازگشت به ویرایشگر", callback_data=f"studio:open:{draft.id}")]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -196,11 +186,7 @@ def destination_picker_keyboard(
             ]
         )
     rows.append(
-        [
-            InlineKeyboardButton(
-                text="⬅️ بازگشت به ویرایشگر", callback_data=f"studio:open:{draft_id}"
-            )
-        ]
+        [InlineKeyboardButton(text="⬅️ بازگشت به ویرایشگر", callback_data=f"studio:open:{draft_id}")]
     )
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

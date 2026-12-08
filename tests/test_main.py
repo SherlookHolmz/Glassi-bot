@@ -103,7 +103,8 @@ async def test_application_starts_recovers_batches_before_polling_and_closes_res
     await main_module.run_application(settings)
 
     assert events.index("publish-recovery") < next(
-        index for index, event in enumerate(events)
+        index
+        for index, event in enumerate(events)
         if isinstance(event, tuple) and event[0] == "polling-started"
     )
     assert ("polling-started", True) in events

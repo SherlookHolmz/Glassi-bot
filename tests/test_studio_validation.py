@@ -112,15 +112,12 @@ def test_callback_buttons_are_rejected_fail_closed_in_phase2():
     with pytest.raises(ValidationError, match="callback"):
         decode_stored_buttons([[{"text": "x", "kind": "callback", "target": "ok:1"}]])
     with pytest.raises(ValidationError, match="callback"):
-        build_inline_keyboard(
-            [[ButtonSpec(text="x", kind=ButtonKind.CALLBACK, target="ok:1")]]
-        )
+        build_inline_keyboard([[ButtonSpec(text="x", kind=ButtonKind.CALLBACK, target="ok:1")]])
 
 
 def test_build_inline_keyboard_handles_emoji_fallback_and_length_bounds():
     rows = parse_buttons_input(
-        "لینک آبی | url | https://example.com | آبی\n"
-        "لینک بنفش | url | https://example.org | بنفش"
+        "لینک آبی | url | https://example.com | آبی\nلینک بنفش | url | https://example.org | بنفش"
     )
     fallback_markup = build_inline_keyboard(rows, allow_native_style=False)
     assert fallback_markup is not None

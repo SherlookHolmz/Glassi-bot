@@ -29,9 +29,7 @@ async def test_corrupt_draft_and_template_rows_do_not_break_lists_and_can_be_cle
     good_draft = await service.create_draft(owner, title="داده سالم")
     bad_draft = await service.create_draft(owner, title="داده خراب")
     await service.set_text(owner, good_draft.id, "متن سالم")
-    template = await service.create_template_from_draft(
-        owner, good_draft.id, title="قالب سالم"
-    )
+    template = await service.create_template_from_draft(owner, good_draft.id, title="قالب سالم")
 
     async with database.sessions.begin() as session:
         bad_draft_row = await session.get(MessageDraft, bad_draft.id)
@@ -138,9 +136,7 @@ async def test_deactivated_actor_with_stale_identity_is_denied_everywhere(databa
 
     # Deactivate Admin A in DB and verify stale UserIdentity is blocked on every query.
     async with database.sessions.begin() as session:
-        row = await session.scalar(
-            select(UserAccount).where(UserAccount.id == stale_admin_a.id)
-        )
+        row = await session.scalar(select(UserAccount).where(UserAccount.id == stale_admin_a.id))
         assert row is not None
         row.is_active = False
 

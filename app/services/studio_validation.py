@@ -170,9 +170,7 @@ class ButtonSpec:
         if prefix and not text.startswith(prefix):
             effective_text = f"{prefix}{text}"
         if not text or len(effective_text) > MAX_BUTTON_TEXT_LEN:
-            raise ValidationError(
-                "متن دکمه ذخیره‌شده پس از اعمال نشان رنگ از حد مجاز بیشتر است."
-            )
+            raise ValidationError("متن دکمه ذخیره‌شده پس از اعمال نشان رنگ از حد مجاز بیشتر است.")
         normalized_target = _normalize_target(kind, target)
         return cls(text=text, kind=kind, target=normalized_target, color=color)
 
@@ -439,10 +437,10 @@ def _infer_kind_and_target(raw_target: str) -> tuple[ButtonKind, str]:
         parsed = urlparse(target)
     except ValueError as exc:
         raise ValidationError("ساختار لینک دکمه نامعتبر است.") from exc
-    if (
-        parsed.scheme.lower() in {"http", "https"}
-        and parsed.netloc.lower() in {"t.me", "telegram.me"}
-    ):
+    if parsed.scheme.lower() in {"http", "https"} and parsed.netloc.lower() in {
+        "t.me",
+        "telegram.me",
+    }:
         if "start=" in parsed.query or "startgroup=" in parsed.query:
             return ButtonKind.BOT_LINK, target
         return ButtonKind.CHANNEL_LINK, target
@@ -484,15 +482,11 @@ def parse_buttons_input(raw_text: str) -> list[list[ButtonSpec]]:
                 if len(parts) == 4 and parts[3]:
                     color_key = parts[3].lower()
                     if color_key not in _COLOR_ALIASES:
-                        raise ValidationError(
-                            f"خط {line_no}: رنگ «{parts[3]}» پشتیبانی نمی‌شود."
-                        )
+                        raise ValidationError(f"خط {line_no}: رنگ «{parts[3]}» پشتیبانی نمی‌شود.")
                     color = _COLOR_ALIASES[color_key]
 
             prefix = GLASS_COLOR_PREFIX[color]
-            rendered_label = (
-                label if not prefix or label.startswith(prefix) else f"{prefix}{label}"
-            )
+            rendered_label = label if not prefix or label.startswith(prefix) else f"{prefix}{label}"
             if len(rendered_label) > MAX_BUTTON_TEXT_LEN:
                 raise ValidationError(
                     f"خط {line_no}: متن دکمه پس از افزودن نشان رنگ نباید از "
@@ -551,9 +545,7 @@ def build_inline_keyboard(
     if not rows:
         return None
     use_native = (
-        supports_native_button_style()
-        if allow_native_style is None
-        else allow_native_style
+        supports_native_button_style() if allow_native_style is None else allow_native_style
     )
     keyboard: list[list[InlineKeyboardButton]] = []
 
@@ -576,9 +568,7 @@ def build_inline_keyboard(
                 )
 
             if not label or len(label) > MAX_BUTTON_TEXT_LEN:
-                raise ValidationError(
-                    "متن نهایی دکمه پس از اعمال رنگ از سقف ۶۴ کاراکتر بیشتر است."
-                )
+                raise ValidationError("متن نهایی دکمه پس از اعمال رنگ از سقف ۶۴ کاراکتر بیشتر است.")
             kwargs["text"] = label
             if spec.kind in {ButtonKind.URL, ButtonKind.BOT_LINK, ButtonKind.CHANNEL_LINK}:
                 kwargs["url"] = spec.target

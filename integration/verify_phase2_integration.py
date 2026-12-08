@@ -5,11 +5,9 @@ from pathlib import Path
 ROOT = Path.cwd()
 
 REQUIRED: dict[str, tuple[str, ...]] = {
-    "app/bot/keyboards/studio.py": (
-        'f"studio:toggle_dest:{draft_id}:{dest.id}:{batch_token}"',
-    ),
+    "app/bot/keyboards/studio.py": ('f"studio:toggle_dest:{draft_id}:{dest.id}:{batch_token}"',),
     "app/bot/handlers/studio.py": (
-        "callback_token = parts[4] if len(parts) == 5 else \"\"",
+        'callback_token = parts[4] if len(parts) == 5 else ""', 
         "callback_token != batch_token",
         "type(value) is not int",
         'batch_key=f"p{draft_id}_{batch_token}"',

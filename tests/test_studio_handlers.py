@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from aiogram.exceptions import TelegramAPIError
 from aiogram.enums import ChatMemberStatus, ChatType
 
 from app.bot.handlers import start, studio
@@ -11,6 +12,11 @@ from app.services.destinations import DestinationService
 from app.services.publishing import PublishAttemptResult, PublishBatchResult, PublishingService
 from app.services.studio import MessageStudioService
 from app.services.users import UserIdentity, UserService
+
+
+class FakeTelegramAPIError(TelegramAPIError):
+    def __init__(self, message: str) -> None:
+        Exception.__init__(self, message)
 
 
 class FakeState:
@@ -56,14 +62,17 @@ class FakeMessage:
 
 
 class FakeCallback:
-    def __init__(self, data, message=None, bot=None):
+    def __init__(self, data, message=None, bot=None, answer_error=None):
         self.data = data
         self.message = message or FakeMessage()
         self.bot = bot
         self.answers = []
+        self.answer_error = answer_error
 
     async def answer(self, text=None, **kwargs):
         self.answers.append((text, kwargs))
+        if self.answer_error is not None:
+            raise self.answer_error
 
 
 class FakeVerifyBot:
@@ -107,6 +116,41 @@ def test_publish_result_formatter_stays_within_telegram_utf16_limit():
     report = studio._format_batch_result(result)
     assert len(report.encode("utf-16-le")) // 2 <= 4096
     assert "مقصد دیگر" in report
+
+
+@pytest.mark.asyncio
+async def test_publish_continues_when_callback_acknowledgement_fails(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    studio_service = MessageStudioService(database.sessions)
+    dest_service = DestinationService(database.sessions)
+    pub_service = PublishingService(database.sessions)
+    state = FakeState()
+
+    draft = await studio_service.create_draft(owner, title="Callback failure")
+    draft = await studio_service.set_text(owner, draft.id, "hello")
+    dest = await dest_service.add_chat(
+        FakeVerifyBot(), added_by_user_id=owner.id, chat_id=-987654
+    )
+    token = "1234567890abcdef"
+    await state.update_data(
+        draft_id=draft.id,
+        selected_destinations=[dest.id],
+        publish_batch_token=token,
+    )
+    await state.set_state(MessageStudioStates.selecting_destinations)
+
+    callback = FakeCallback(
+        f"studio:publish_exec:{draft.id}:{token}",
+        bot=FakeVerifyBot(),
+        answer_error=FakeTelegramAPIError("query is too old"),
+    )
+    await studio.publish_execute_callback(
+        callback, owner, studio_service, dest_service, pub_service, state
+    )
+
+    assert callback.message.edits
+    assert "موفقیت کامل" in callback.message.edits[0][0]
+    assert await state.get_state() == MessageStudioStates.editing_hub.state
 
 
 @pytest.mark.asyncio
@@ -197,9 +241,7 @@ async def test_publish_callbacks_reject_forged_stale_and_cross_admin_requests(da
     )
     assert cb_unknown_dest.answers[0][1]["show_alert"] is True
 
-    cb_stale_toggle = FakeCallback(
-        f"studio:toggle_dest:{draft.id}:{dest.id}:{'0' * 16}"
-    )
+    cb_stale_toggle = FakeCallback(f"studio:toggle_dest:{draft.id}:{dest.id}:{'0' * 16}")
     await studio.toggle_destination_selection_callback(
         cb_stale_toggle, owner, studio_svc, dest_svc, state
     )
@@ -218,30 +260,22 @@ async def test_publish_callbacks_reject_forged_stale_and_cross_admin_requests(da
     cb_bad_token = FakeCallback(
         f"studio:publish_exec:{draft.id}:0000000000000000", bot=FakeVerifyBot()
     )
-    await studio.publish_execute_callback(
-        cb_bad_token, owner, studio_svc, dest_svc, pub_svc, state
-    )
+    await studio.publish_execute_callback(cb_bad_token, owner, studio_svc, dest_svc, pub_svc, state)
     assert cb_bad_token.answers[0][1]["show_alert"] is True
 
-    cb_wrong_actor = FakeCallback(
-        f"studio:publish_exec:{draft.id}:{token}", bot=FakeVerifyBot()
-    )
+    cb_wrong_actor = FakeCallback(f"studio:publish_exec:{draft.id}:{token}", bot=FakeVerifyBot())
     await studio.publish_execute_callback(
         cb_wrong_actor, admin, studio_svc, dest_svc, pub_svc, state
     )
     assert cb_wrong_actor.answers[0][1]["show_alert"] is True
 
     cb_exec = FakeCallback(f"studio:publish_exec:{draft.id}:{token}", bot=FakeVerifyBot())
-    await studio.publish_execute_callback(
-        cb_exec, owner, studio_svc, dest_svc, pub_svc, state
-    )
+    await studio.publish_execute_callback(cb_exec, owner, studio_svc, dest_svc, pub_svc, state)
     assert await state.get_state() == MessageStudioStates.editing_hub.state
     assert "موفقیت کامل" in cb_exec.message.edits[0][0]
 
     cb_replay = FakeCallback(f"studio:publish_exec:{draft.id}:{token}", bot=FakeVerifyBot())
-    await studio.publish_execute_callback(
-        cb_replay, owner, studio_svc, dest_svc, pub_svc, state
-    )
+    await studio.publish_execute_callback(cb_replay, owner, studio_svc, dest_svc, pub_svc, state)
     assert cb_replay.answers[0][1]["show_alert"] is True
 
 

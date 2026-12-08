@@ -152,8 +152,7 @@ class MessageTemplate(Base):
     __tablename__ = "message_templates"
     __table_args__ = (
         CheckConstraint(
-            "template_kind IN "
-            "('ad', 'announcement', 'discount', 'product', 'giveaway', 'custom')",
+            "template_kind IN ('ad', 'announcement', 'discount', 'product', 'giveaway', 'custom')",
             name="ck_message_templates_kind",
         ),
         Index(

@@ -114,8 +114,7 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint(
-            "template_kind IN "
-            "('ad', 'announcement', 'discount', 'product', 'giveaway', 'custom')",
+            "template_kind IN ('ad', 'announcement', 'discount', 'product', 'giveaway', 'custom')",
             name="ck_message_templates_kind",
         ),
         sa.ForeignKeyConstraint(

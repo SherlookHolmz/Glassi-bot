@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from html import escape
+import logging
 import re
 import secrets
 
@@ -33,6 +34,7 @@ from app.services.studio import DraftInfo, MessageStudioService, TemplateInfo
 from app.services.studio_validation import MediaItemSpec, ValidationError
 from app.services.users import UserIdentity
 
+logger = logging.getLogger(__name__)
 router = Router(name="studio")
 _HEX_TOKEN_RE = re.compile(r"^[0-9a-f]{16}$")
 
@@ -83,19 +85,14 @@ def _format_batch_result(result: PublishBatchResult, *, max_utf16: int = 3900) -
     }
     lines = [header_map[result.status]]
     if result.replayed:
-        lines.append(
-            "<i>این درخواست تکراری بود؛ نتیجهٔ ذخیره‌شده بدون ارسال مجدد نمایش داده شد.</i>"
-        )
+        lines.append("<i>این درخواست تکراری بود؛ نتیجهٔ ذخیره‌شده بدون ارسال مجدد نمایش داده شد.</i>")
 
     included_attempts = 0
     for item in result.attempts:
         if item.status == PublishAttemptStatus.SENT:
             ids = ", ".join(str(value) for value in item.telegram_message_ids)
             displayed_ids = ids or str(item.telegram_message_id or "—")
-            line = (
-                f"✅ {escape(item.title)} (message_id: "
-                f"<code>{escape(displayed_ids)}</code>)"
-            )
+            line = f"✅ {escape(item.title)} (message_id: <code>{escape(displayed_ids)}</code>)"
         elif item.status == PublishAttemptStatus.UNKNOWN:
             line = f"⚠️ {escape(item.title)}: {escape(item.error or 'وضعیت نامشخص')}"
         else:
@@ -335,8 +332,7 @@ async def manage_buttons_callback(
     await callback.answer()
     if callback.message is not None:
         await callback.message.edit_text(
-            f"<b>🔘 مدیریت دکمه‌های پیش‌نویس #{draft.id}</b>\n"
-            f"تعداد ردیف‌ها: {len(draft.buttons)}",
+            f"<b>🔘 مدیریت دکمه‌های پیش‌نویس #{draft.id}</b>\nتعداد ردیف‌ها: {len(draft.buttons)}",
             reply_markup=buttons_manager_keyboard(draft),
             parse_mode="HTML",
         )
@@ -480,8 +476,7 @@ async def manage_media_callback(
     await callback.answer()
     if callback.message is not None:
         await callback.message.edit_text(
-            f"<b>🖼 مدیریت رسانه پیش‌نویس #{draft.id}</b>\n"
-            f"تعداد آیتم‌های فعلی: {len(draft.media)}",
+            f"<b>🖼 مدیریت رسانه پیش‌نویس #{draft.id}</b>\nتعداد آیتم‌های فعلی: {len(draft.media)}",
             reply_markup=media_manager_keyboard(draft),
             parse_mode="HTML",
         )
@@ -530,9 +525,7 @@ async def receive_media_handler(
     elif message.video:
         item = MediaItemSpec("video", message.video.file_id, message.video.file_unique_id)
     elif message.document:
-        item = MediaItemSpec(
-            "document", message.document.file_id, message.document.file_unique_id
-        )
+        item = MediaItemSpec("document", message.document.file_id, message.document.file_unique_id)
     else:
         return
 
@@ -1003,8 +996,7 @@ async def publish_menu_callback(
     await callback.answer()
     if callback.message is not None:
         await callback.message.edit_text(
-            "<b>🚀 انتخاب مقصدهای انتشار</b>\n"
-            "مقصدهای موردنظر را تیک بزن و سپس انتشار را تایید کن:",
+            "<b>🚀 انتخاب مقصدهای انتشار</b>\nمقصدهای موردنظر را تیک بزن و سپس انتشار را تایید کن:",
             reply_markup=destination_picker_keyboard(draft.id, destinations, set(), batch_token),
             parse_mode="HTML",
         )
@@ -1027,11 +1019,7 @@ async def toggle_destination_selection_callback(
     draft_id = _parse_positive_int(parts[2]) if len(parts) == 5 else None
     dest_id = _parse_positive_int(parts[3]) if len(parts) == 5 else None
     callback_token = parts[4] if len(parts) == 5 else ""
-    if (
-        draft_id is None
-        or dest_id is None
-        or not _HEX_TOKEN_RE.fullmatch(callback_token)
-    ):
+    if draft_id is None or dest_id is None or not _HEX_TOKEN_RE.fullmatch(callback_token):
         await callback.answer("درخواست انتخاب مقصد نامعتبر است.", show_alert=True)
         return
 
@@ -1145,7 +1133,11 @@ async def publish_execute_callback(
 
     # Acknowledge before the network-bound publishing loop so Telegram does not
     # keep the callback spinner open and a late callback.answer cannot hide the result.
-    await callback.answer("در حال انتشار؛ نتیجه پس از اتمام نمایش داده می‌شود.")
+    try:
+        await callback.answer("در حال انتشار؛ نتیجه پس از اتمام نمایش داده می‌شود.")
+    except TelegramAPIError:
+        # An expired callback query must not prevent the durable publish operation.
+        logger.warning("Could not acknowledge publish callback before execution", exc_info=True)
     try:
         result = await publishing_service.publish_draft(
             callback.bot,

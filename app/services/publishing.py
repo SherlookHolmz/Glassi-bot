@@ -256,9 +256,7 @@ class PublishingService:
             raise ValidationError("Topic ثبت‌شده در مقصد دیگر معتبر یا Forum فعال نیست.")
 
         raw_title = (
-            getattr(chat, "title", None)
-            or getattr(chat, "username", None)
-            or str(actual_chat_id)
+            getattr(chat, "title", None) or getattr(chat, "username", None) or str(actual_chat_id)
         )
         title = raw_title[:255]
         username = getattr(chat, "username", None)
@@ -320,9 +318,7 @@ class PublishingService:
             ).all()
         )
         if existing_dest_ids != set(ordered_dest_ids):
-            raise ValidationError(
-                "کلید انتشار قبلاً با مجموعه مقصدهای متفاوت استفاده شده است."
-            )
+            raise ValidationError("کلید انتشار قبلاً با مجموعه مقصدهای متفاوت استفاده شده است.")
 
     async def _create_or_load_batch(
         self,
@@ -379,9 +375,7 @@ class PublishingService:
                     raise ValidationError(f"مقصد «{dest.title}» غیرفعال است.")
 
             has_webapp_button = any(
-                button.kind == ButtonKind.WEBAPP
-                for row in draft.buttons
-                for button in row
+                button.kind == ButtonKind.WEBAPP for row in draft.buttons for button in row
             )
             if has_webapp_button and any(
                 dest.chat_type != ChatType.PRIVATE.value for dest in by_id.values()
@@ -597,11 +591,10 @@ class PublishingService:
                     username,
                     is_forum,
                 ) = await self._revalidate_destination(bot, bot_id, dest)
-                if any(
-                    button.kind == ButtonKind.WEBAPP
-                    for row in draft.buttons
-                    for button in row
-                ) and chat_type != ChatType.PRIVATE.value:
+                if (
+                    any(button.kind == ButtonKind.WEBAPP for row in draft.buttons for button in row)
+                    and chat_type != ChatType.PRIVATE.value
+                ):
                     raise ValidationError(
                         "دکمه WebApp فقط در گفت‌وگوی خصوصی کاربر با ربات قابل استفاده است؛ "
                         "برای انتشار در کانال یا گروه آن را حذف کن."
@@ -758,9 +751,7 @@ class PublishingService:
                 attempts = list(
                     (
                         await session.scalars(
-                            select(PublishAttempt).where(
-                                PublishAttempt.batch_id == batch_id
-                            )
+                            select(PublishAttempt).where(PublishAttempt.batch_id == batch_id)
                         )
                     ).all()
                 )

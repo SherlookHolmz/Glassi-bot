@@ -213,9 +213,9 @@ class MessageStudioService:
                 stmt = stmt.where(MessageDraft.created_by_user_id == actor.id)
             rows = (
                 await session.scalars(
-                    stmt.order_by(
-                        MessageDraft.updated_at.desc(), MessageDraft.id.desc()
-                    ).limit(limit)
+                    stmt.order_by(MessageDraft.updated_at.desc(), MessageDraft.id.desc()).limit(
+                        limit
+                    )
                 )
             ).all()
             results: list[DraftInfo] = []
@@ -223,9 +223,7 @@ class MessageStudioService:
                 try:
                     results.append(self._to_draft_info(row))
                 except (ValidationError, ValueError, TypeError) as exc:
-                    logger.warning(
-                        "Unreadable draft data: draft_id=%s error=%s", row.id, exc
-                    )
+                    logger.warning("Unreadable draft data: draft_id=%s error=%s", row.id, exc)
                     results.append(
                         DraftInfo(
                             id=row.id,
@@ -382,8 +380,7 @@ class MessageStudioService:
                 incoming_types = existing_types | {item.media_type}
                 if "document" in incoming_types and incoming_types != {"document"}:
                     raise ValidationError(
-                        "آلبوم اسناد فقط می‌تواند شامل سند باشد؛ "
-                        "سند را با عکس یا ویدئو ترکیب نکن."
+                        "آلبوم اسناد فقط می‌تواند شامل سند باشد؛ سند را با عکس یا ویدئو ترکیب نکن."
                     )
                 if buttons:
                     raise ValidationError(
@@ -450,9 +447,7 @@ class MessageStudioService:
 
             buttons = decode_stored_buttons(draft.buttons_json)
             if not draft.text_html and not buttons:
-                raise ValidationError(
-                    "برای ذخیره قالب، پیش‌نویس باید حداقل متن یا دکمه داشته باشد."
-                )
+                raise ValidationError("برای ذخیره قالب، پیش‌نویس باید حداقل متن یا دکمه داشته باشد.")
             sanitized_html = (
                 validate_telegram_html(draft.text_html, is_caption=False).html
                 if draft.text_html
@@ -489,9 +484,7 @@ class MessageStudioService:
                 await session.scalars(
                     stmt.order_by(
                         MessageTemplate.updated_at.desc(), MessageTemplate.id.desc()
-                    ).limit(
-                        limit
-                    )
+                    ).limit(limit)
                 )
             ).all()
             results: list[TemplateInfo] = []
@@ -499,9 +492,7 @@ class MessageStudioService:
                 try:
                     results.append(self._to_template_info(row))
                 except (ValidationError, ValueError, TypeError) as exc:
-                    logger.warning(
-                        "Unreadable template data: template_id=%s error=%s", row.id, exc
-                    )
+                    logger.warning("Unreadable template data: template_id=%s error=%s", row.id, exc)
                     results.append(
                         TemplateInfo(
                             id=row.id,
