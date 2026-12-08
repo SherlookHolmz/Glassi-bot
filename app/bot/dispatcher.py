@@ -9,6 +9,7 @@ from app.config import get_settings
 from app.services.destinations import DestinationService
 from app.services.gemini import GeminiService
 from app.services.publishing import PublishingService
+from app.services.scheduled_publishing import ScheduledPublishService
 from app.services.studio import MessageStudioService
 from app.services.users import UserService
 
@@ -26,12 +27,14 @@ def build_dispatcher(
     destination_service = DestinationService(sessions)
     studio_service = MessageStudioService(sessions)
     publishing_service = PublishingService(sessions)
+    scheduled_publish_service = ScheduledPublishService(sessions, publishing_service)
     gemini_service = GeminiService(get_settings())
 
     dispatcher["user_service"] = user_service
     dispatcher["destination_service"] = destination_service
     dispatcher["studio_service"] = studio_service
     dispatcher["publishing_service"] = publishing_service
+    dispatcher["scheduled_publish_service"] = scheduled_publish_service
     dispatcher["gemini_service"] = gemini_service
     # Dispatcher-level handler catches exceptions from every sibling router.
     dispatcher.errors.register(unhandled_update_error)
