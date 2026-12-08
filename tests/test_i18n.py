@@ -1,5 +1,11 @@
 import pytest
-from aiogram.types import (\n    InlineKeyboardButton,\n    InlineKeyboardMarkup,\n    KeyboardButton,\n    ReplyKeyboardMarkup,\n)
+from aiogram.methods import SendMessage
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 
 from app.i18n import (
     I18nRequestMiddleware,
@@ -66,8 +72,6 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
     assert translated_reply.input_field_placeholder == "Select a channel or group"
 
 
-
-
 @pytest.mark.asyncio
 async def test_request_middleware_translates_private_ui_but_not_channel_content():
     sent = []
@@ -106,7 +110,9 @@ async def test_user_language_is_persisted_and_rejects_unsupported_values(databas
 
     english = await service.set_language(owner.telegram_user_id, "en")
     assert english.language == "en"
-    assert (await service.get_identity(owner.telegram_user_id)).language == "en"
+    identity = await service.get_identity(owner.telegram_user_id)
+    assert identity is not None
+    assert identity.language == "en"
 
     persian = await service.set_language(owner.telegram_user_id, "fa")
     assert persian.language == "fa"
