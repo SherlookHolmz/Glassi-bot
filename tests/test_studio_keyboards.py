@@ -6,6 +6,8 @@ from app.bot.keyboards.studio import (
     cancel_template_step_keyboard,
     destination_picker_keyboard,
     draft_editor_keyboard,
+    draft_content_keyboard,
+    draft_options_keyboard,
     media_manager_keyboard,
     studio_entry_keyboard,
     template_detail_keyboard,
@@ -58,9 +60,20 @@ def test_draft_editor_keyboard_and_button_manager_cover_empty_and_multirow_state
         ],
     )
     callbacks = _callbacks(draft_editor_keyboard(draft))
-    assert "studio:edit_text:12" in callbacks
-    assert "studio:opt:silent:12" in callbacks
+    assert "studio:content:12" in callbacks
+    assert "studio:options:12" in callbacks
     assert "studio:publish_menu:12" in callbacks
+
+    content_callbacks = _callbacks(draft_content_keyboard(12))
+    assert "studio:edit_text:12" in content_callbacks
+    assert "studio:media:12" in content_callbacks
+    assert "studio:buttons:12" in content_callbacks
+
+    options_callbacks = _callbacks(draft_options_keyboard(draft))
+    assert "studio:opt:silent:12" in options_callbacks
+    assert "studio:rename:12" in options_callbacks
+    assert "studio:tpl_save:12" in options_callbacks
+    assert "studio:archive:12" in options_callbacks
 
     manager = _callbacks(buttons_manager_keyboard(draft))
     assert "studio:btn_del:12:0" in manager
@@ -71,7 +84,7 @@ def test_draft_editor_keyboard_and_button_manager_cover_empty_and_multirow_state
     draft.disable_notification = False
     draft.buttons = []
     callbacks = _callbacks(draft_editor_keyboard(draft))
-    assert "studio:rename:12" in callbacks
+    assert "studio:options:12" in callbacks
     assert "studio:btn_clear:12" not in _callbacks(buttons_manager_keyboard(draft))
 
 
