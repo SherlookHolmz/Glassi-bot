@@ -138,7 +138,7 @@ async def receive_raffle_duration(
                 f"جایزه: <b>{escape(prize)}</b>\n"
                 f"پایان: <code>{closes_at.strftime('%Y-%m-%d %H:%M UTC')}</code>\n\n"
                 "برای شرکت، دکمه زیر را بزن و در گفت‌وگوی خصوصی ربات شروع را انتخاب کن.\n"
-                "هر نفر فقط یک بار می‌تواند شانس خود را امتحان کند. عدد ۶۴ جک‌پات است."
+                "هر نفر فقط یک بار می‌تواند شانس خود را امتحان کند. سه نماد یکسان برنده است."
             ),
             reply_markup=keyboard,
             parse_mode="HTML",
@@ -187,9 +187,10 @@ async def raffle_deep_link_start(message: Message, raffle_service: RaffleService
         await raffle_service.complete_entry(raffle_id, user.id, dice_value=None)
         await message.answer("اجرای شانس ناموفق بود. با برگزارکننده تماس بگیر.")
         return
-    if value == 64:
+    if value in {1, 22, 43, 64}:
+        result_label = "جک‌پات ۷۷۷" if value == 64 else "سه نماد یکسان"
         await message.answer(
-            "🎉 جک‌پات! عدد ۶۴ آمد. نتیجه نهایی پس از پایان قرعه‌کشی در کانال اعلام می‌شود."
+            f"🎉 {result_label}! نتیجه نهایی پس از پایان قرعه‌کشی در کانال اعلام می‌شود."
         )
     else:
         await message.answer(
