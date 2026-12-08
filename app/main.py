@@ -154,9 +154,7 @@ async def run_application(settings: Settings) -> None:
             if scheduled_task is not None and not scheduled_task.done():
                 scheduled_task.cancel()
             background_tasks = [
-                task
-                for task in (server_task, polling_task, scheduled_task)
-                if task is not None
+                task for task in (server_task, polling_task, scheduled_task) if task is not None
             ]
             if background_tasks:
                 results = await asyncio.gather(*background_tasks, return_exceptions=True)
