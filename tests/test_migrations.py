@@ -137,4 +137,5 @@ def test_boolean_server_defaults_compile_for_postgresql():
     assert "pin_message" not in draft_sql
     assert "pinned" not in attempt_sql
     assert "CREATE TABLE message_templates" in tpl_sql
+    assert "media_json" in tpl_sql
     assert "CREATE TABLE publish_batches" in batch_sql
