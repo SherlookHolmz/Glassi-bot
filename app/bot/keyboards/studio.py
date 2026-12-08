@@ -307,18 +307,27 @@ def quick_layout_keyboard(draft_id: int):
                 ),
             ],
             [
-                InlineKeyboardButton(text="۲ دکمه در هر ردیف", callback_data=f"studio:quick:layout:2:{draft_id}"),
-                InlineKeyboardButton(text="۳ دکمه در هر ردیف", callback_data=f"studio:quick:layout:3:{draft_id}"),
+                InlineKeyboardButton(
+                    text="۲ دکمه در هر ردیف",
+                    callback_data=f"studio:quick:layout:2:{draft_id}",
+                ),
+                InlineKeyboardButton(
+                    text="۳ دکمه در هر ردیف",
+                    callback_data=f"studio:quick:layout:3:{draft_id}",
+                ),
             ],
             [
-                InlineKeyboardButton(text="۴ دکمه در هر ردیف", callback_data=f"studio:quick:layout:4:{draft_id}"),
+                InlineKeyboardButton(
+                    text="۴ دکمه در هر ردیف",
+                    callback_data=f"studio:quick:layout:4:{draft_id}",
+                ),
             ],
             [InlineKeyboardButton(text="⬅️ لغو", callback_data=f"studio:open:{draft_id}")],
         ]
     )
 
 
-def quick_confirm_keyboard(draft_id: int):
+def quick_confirm_keyboard(draft_id: int, *, mode: str = "colored"):
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -330,7 +339,7 @@ def quick_confirm_keyboard(draft_id: int):
             [
                 InlineKeyboardButton(
                     text="🔄 شروع دوباره",
-                    callback_data=f"studio:quick:start:colored:{draft_id}",
+                    callback_data=f"studio:quick:start:{mode}:{draft_id}",
                 )
             ],
             [InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}")],
