@@ -111,6 +111,7 @@ async def test_application_starts_recovers_batches_before_polling_and_closes_res
         if isinstance(event, tuple) and event[0] == "polling-started"
     )
     assert ("polling-started", True) in events
+    assert ("request-middleware-registered", "I18nRequestMiddleware") in events
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
 
 
@@ -252,6 +253,7 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
     assert "web-server-started" in events
     assert "publish-recovery" in events
     assert ("handle_signals", False) in events
+    assert ("request-middleware-registered", "I18nRequestMiddleware") in events
     assert events[-3:] == ["bot-session-closed", "storage-closed", "database-disposed"]
 
 
