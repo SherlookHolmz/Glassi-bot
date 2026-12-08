@@ -538,11 +538,12 @@ class MessageStudioService:
                 raise ValidationError("قالب پیدا نشد یا دسترسی به آن مجاز نیست.")
             if title is not None:
                 template.title = self._validate_title(title)
+            media = decode_stored_media(template.media_json)
             if raw_html is not None:
                 if not isinstance(raw_html, str):
                     raise ValidationError("متن قالب باید رشته باشد.")
                 template.text_html = (
-                    validate_telegram_html(raw_html, is_caption=False).html
+                    validate_telegram_html(raw_html, is_caption=bool(media)).html
                     if raw_html.strip()
                     else None
                 )
@@ -550,9 +551,11 @@ class MessageStudioService:
                 if not isinstance(raw_buttons_text, str):
                     raise ValidationError("متن دکمه‌های قالب باید رشته باشد.")
                 rows = parse_buttons_input(raw_buttons_text) if raw_buttons_text.strip() else []
+                if len(media) > 1 and rows:
+                    raise ValidationError("قالب آلبوم نمی‌تواند دکمه Inline داشته باشد.")
                 template.buttons_json = [[btn.to_dict() for btn in row] for row in rows]
-            if not template.text_html and not template.buttons_json:
-                raise ValidationError("قالب باید حداقل متن یا یک دکمه داشته باشد.")
+            if not template.text_html and not template.buttons_json and not media:
+                raise ValidationError("قالب باید حداقل متن، دکمه یا رسانه داشته باشد.")
             await session.flush()
             return self._to_template_info(template)
 
