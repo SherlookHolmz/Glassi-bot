@@ -1,6 +1,7 @@
 import base64
 
 import pytest
+import httpx
 
 from app.config import Settings
 from app.services.gemini import GeminiError, GeminiService
@@ -98,3 +99,44 @@ async def test_gemini_service_requires_an_api_key():
     service = GeminiService(Settings(_env_file=None))
     with pytest.raises(GeminiError, match="کلید Gemini تنظیم نشده"):
         await service.generate_text("سلام")
+
+
+
+@pytest.mark.asyncio
+async def test_gemini_rate_limit_has_safe_user_error(monkeypatch):
+    class RateLimitedResponse:
+        def raise_for_status(self):
+            request = httpx.Request("POST", GeminiService.API_URL)
+            response = httpx.Response(429, request=request)
+            raise httpx.HTTPStatusError("rate limited", request=request, response=response)
+
+    class RateLimitedClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return RateLimitedResponse()
+
+    monkeypatch.setattr(
+        "app.services.gemini.httpx.AsyncClient",
+        lambda **_kwargs: RateLimitedClient(),
+    )
+    service = GeminiService(
+        Settings(_env_file=None, gemini_api_key="test-gemini-key-123456789012345")
+    )
+    with pytest.raises(GeminiError, match="سهمیه"):
+        await service.generate_text("سلام")
+
+
+@pytest.mark.asyncio
+async def test_gemini_empty_text_response_is_rejected(monkeypatch):
+    client = FakeClient({"status": "completed", "steps": []})
+    monkeypatch.setattr("app.services.gemini.httpx.AsyncClient", lambda **_kwargs: client)
+    service = GeminiService(
+        Settings(_env_file=None, gemini_api_key="test-gemini-key-123456789012345")
+    )
+    with pytest.raises(GeminiError, match="متنی تولید نکرد"):
+        await service.generate_text("یک متن بنویس")
