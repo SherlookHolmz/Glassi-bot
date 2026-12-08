@@ -13,6 +13,7 @@ from app.bot.storage import SQLAlchemyFSMStorage
 from app.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import Database
+from app.i18n import I18nRequestMiddleware
 from app.services.users import UserService
 
 logger = logging.getLogger(__name__)
@@ -61,6 +62,7 @@ async def run_application(settings: Settings) -> None:
             )
 
         bot = Bot(token=settings.telegram_bot_token.get_secret_value())  # type: ignore[union-attr]
+        bot.session.middleware(I18nRequestMiddleware())
 
         if settings.web_enabled:
             import uvicorn
