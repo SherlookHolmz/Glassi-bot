@@ -53,6 +53,7 @@ def help_text(actor: UserIdentity) -> str:
         )
     return text
 
+
 def language_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
