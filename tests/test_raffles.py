@@ -67,7 +67,6 @@ async def test_raffle_rejects_closed_or_unknown_raffle(database):
     assert accepted is False
 
 
-
 @pytest.mark.asyncio
 async def test_raffle_announces_jackpot_winner_after_deadline(database):
     owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
