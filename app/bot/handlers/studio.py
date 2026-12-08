@@ -473,7 +473,12 @@ async def quick_buttons_layout(
     draft_id = _parse_positive_int(parts[4])
     data = await state.get_data()
     links = data.get("quick_links")
-    if draft_id is None or data.get("draft_id") != draft_id or not isinstance(links, list) or not links:
+    if (
+        draft_id is None
+        or data.get("draft_id") != draft_id
+        or not isinstance(links, list)
+        or not links
+    ):
         await callback.answer("مرحله ساخت دکمه منقضی شده است.", show_alert=True)
         return
     await state.update_data(quick_per_row=per_row)
