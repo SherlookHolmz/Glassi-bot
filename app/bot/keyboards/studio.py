@@ -34,6 +34,7 @@ def studio_entry_keyboard(drafts: list[DraftInfo]) -> InlineKeyboardMarkup:
     rows.append([InlineKeyboardButton(text="⬅️ منوی اصلی", callback_data="menu:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
+
 def draft_editor_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
@@ -44,9 +45,7 @@ def draft_editor_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
                 )
             ],
             [
-                InlineKeyboardButton(
-                    text="👁 پیش‌نمایش", callback_data=f"studio:preview:{draft.id}"
-                ),
+                InlineKeyboardButton(text="👁 پیش‌نمایش", callback_data=f"studio:preview:{draft.id}"),
                 InlineKeyboardButton(
                     text="🚀 انتشار", callback_data=f"studio:publish_menu:{draft.id}"
                 ),
@@ -58,9 +57,7 @@ def draft_editor_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
                 )
             ],
             [
-                InlineKeyboardButton(
-                    text="📚 پیام‌های من", callback_data="menu:studio"
-                ),
+                InlineKeyboardButton(text="📚 پیام‌های من", callback_data="menu:studio"),
                 InlineKeyboardButton(text="⬅️ منوی اصلی", callback_data="menu:home"),
             ],
         ]
@@ -89,20 +86,14 @@ def draft_content_keyboard(draft_id: int) -> InlineKeyboardMarkup:
                 )
             ],
             [
-                InlineKeyboardButton(
-                    text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}"
-                )
+                InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}")
             ],
         ]
     )
 
 
 def draft_options_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
-    silent_label = (
-        "🔕 اعلان خاموش: روشن"
-        if draft.disable_notification
-        else "🔔 اعلان خاموش: خاموش"
-    )
+    silent_label = "🔕 اعلان خاموش: روشن" if draft.disable_notification else "🔔 اعلان خاموش: خاموش"
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -132,9 +123,7 @@ def draft_options_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
                 )
             ],
             [
-                InlineKeyboardButton(
-                    text="⬅️ بازگشت", callback_data=f"studio:open:{draft.id}"
-                )
+                InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft.id}")
             ],
         ]
     )
