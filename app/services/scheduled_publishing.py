@@ -103,7 +103,7 @@ class ScheduledPublishService:
         processed = 0
         for _ in range(limit):
             async with self._sessions.begin() as session:
-                now = datetime.now(UTC).replace(tzinfo=None)
+                now = datetime.now(UTC)
                 row = await session.scalar(
                     select(ScheduledPublish)
                     .where(
