@@ -2,9 +2,15 @@ from types import SimpleNamespace
 
 import pytest
 from aiogram.enums import ChatMemberStatus, ChatType
+from aiogram.exceptions import TelegramAPIError
 
 from app.bot.handlers import raffles
 from app.bot.states import RaffleStates
+
+
+class FakeTelegramAPIError(TelegramAPIError):
+    def __init__(self):
+        Exception.__init__(self, "simulated Telegram API error")
 
 
 class FakeState:
@@ -53,13 +59,29 @@ class FakeMessage:
 class FakeBot:
     id = 9001
 
-    def __init__(self, *, status=ChatMemberStatus.ADMINISTRATOR, can_post=True, dice_value=22):
+    def __init__(
+        self,
+        *,
+        status=ChatMemberStatus.ADMINISTRATOR,
+        can_post=True,
+        dice_value=22,
+        fail_get_chat=False,
+        fail_send=False,
+        fail_dice=False,
+        username="test_glassi_bot",
+    ):
         self.status = status
         self.can_post = can_post
         self.dice_value = dice_value
+        self.fail_get_chat = fail_get_chat
+        self.fail_send = fail_send
+        self.fail_dice = fail_dice
+        self.username = username
         self.sent = []
 
     async def get_chat(self, chat_id):
+        if self.fail_get_chat:
+            raise FakeTelegramAPIError()
         return SimpleNamespace(
             id=-100123456789,
             type=ChatType.CHANNEL,
@@ -71,13 +93,17 @@ class FakeBot:
         return SimpleNamespace(status=self.status, can_post_messages=self.can_post)
 
     async def get_me(self):
-        return SimpleNamespace(username="test_glassi_bot")
+        return SimpleNamespace(username=self.username)
 
     async def send_message(self, **kwargs):
+        if self.fail_send:
+            raise FakeTelegramAPIError()
         self.sent.append(kwargs)
         return SimpleNamespace(message_id=765)
 
     async def send_dice(self, *, chat_id, emoji):
+        if self.fail_dice:
+            raise FakeTelegramAPIError()
         self.sent.append({"chat_id": chat_id, "emoji": emoji})
         return SimpleNamespace(dice=SimpleNamespace(value=self.dice_value))
 
@@ -193,3 +219,110 @@ async def test_duplicate_raffle_participant_is_rejected():
     await raffles.raffle_deep_link_start(message, FakeRaffleService())
     assert "قبلاً" in message.responses[0][0]
     assert bot.sent == []
+
+
+
+@pytest.mark.asyncio
+async def test_channel_input_validation_api_error_and_missing_post_permission():
+    state = FakeState()
+    await state.set_state(RaffleStates.waiting_channel)
+    invalid = FakeMessage("not-a-channel", bot=FakeBot())
+    await raffles.receive_raffle_channel(invalid, state)
+    assert "معتبر نیست" in invalid.responses[0][0]
+
+    api_error = FakeMessage("@channel", bot=FakeBot(fail_get_chat=True))
+    await raffles.receive_raffle_channel(api_error, state)
+    assert "دسترسی" in api_error.responses[0][0]
+
+    no_post = FakeMessage("@channel", bot=FakeBot(can_post=False))
+    await raffles.receive_raffle_channel(no_post, state)
+    assert "ادمین" in no_post.responses[0][0]
+
+
+@pytest.mark.asyncio
+async def test_raffle_prize_and_duration_validation():
+    state = FakeState()
+    await state.set_state(RaffleStates.waiting_prize)
+    empty_prize = FakeMessage("   ")
+    await raffles.receive_raffle_prize(empty_prize, state)
+    assert "جایزه" in empty_prize.responses[0][0]
+
+    await state.update_data(raffle_channel_id=-100123456789, raffle_prize="Prize")
+    await state.set_state(RaffleStates.waiting_duration)
+    invalid_duration = FakeMessage("فردا")
+    await raffles.receive_raffle_duration(
+        invalid_duration,
+        SimpleNamespace(id=55),
+        state,
+        SimpleNamespace(),
+    )
+    assert "زمان معتبر نیست" in invalid_duration.responses[0][0]
+
+
+@pytest.mark.asyncio
+async def test_raffle_setup_handles_missing_state_and_missing_bot_username():
+    state = FakeState()
+    message = FakeMessage("۲ روز", bot=FakeBot())
+    await raffles.receive_raffle_duration(message, SimpleNamespace(id=55), state, SimpleNamespace())
+    assert "ناقص" in message.responses[0][0]
+
+    await state.update_data(
+        raffle_channel_id=-100123456789,
+        raffle_prize="Prize",
+        raffle_channel_title="Test",
+    )
+    state.state = RaffleStates.waiting_duration
+    no_username = FakeMessage("۲ روز", bot=FakeBot(username=None))
+    await raffles.receive_raffle_duration(
+        no_username,
+        SimpleNamespace(id=55),
+        state,
+        SimpleNamespace(),
+    )
+    assert "نام کاربری ربات" in no_username.responses[0][0]
+
+
+@pytest.mark.asyncio
+async def test_raffle_setup_marks_failed_if_channel_post_fails():
+    state = FakeState()
+    await state.update_data(
+        raffle_channel_id=-100123456789,
+        raffle_prize="Prize",
+        raffle_channel_title="Test",
+    )
+
+    class FakeRaffleService:
+        failed = None
+
+        async def create(self, **_kwargs):
+            return 13
+
+        async def mark_failed(self, raffle_id):
+            self.failed = raffle_id
+
+    service = FakeRaffleService()
+    message = FakeMessage("۲ روز", bot=FakeBot(fail_send=True))
+    await raffles.receive_raffle_duration(message, SimpleNamespace(id=55), state, service)
+    assert service.failed == 13
+    assert "ناموفق" in message.responses[0][0]
+
+
+@pytest.mark.asyncio
+async def test_deep_link_dice_failure_marks_entry_retryable():
+    bot = FakeBot(fail_dice=True)
+    user = SimpleNamespace(id=888, first_name="Grace", last_name="", username="grace")
+    message = FakeMessage("/start raffle_14", bot=bot, from_user=user)
+
+    class FakeRaffleService:
+        completed = None
+
+        async def claim_entry(self, *_args, **_kwargs):
+            return True
+
+        async def complete_entry(self, raffle_id, user_id, *, dice_value):
+            self.completed = (raffle_id, user_id, dice_value)
+
+    service = FakeRaffleService()
+    await raffles.raffle_deep_link_start(message, service)
+    assert service.completed == (14, 888, None)
+    assert "ناموفق" in message.responses[0][0]
