@@ -619,12 +619,7 @@ async def receive_quick_labels(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     draft_id = data.get("draft_id")
     links = data.get("quick_links")
-    if (
-        type(draft_id) is not int
-        or draft_id <= 0
-        or not isinstance(links, list)
-        or not links
-    ):
+    if type(draft_id) is not int or draft_id <= 0 or not isinstance(links, list) or not links:
         await state.clear()
         await message.answer("این مرحله منقضی شده است؛ دوباره از استودیو شروع کن.")
         return
@@ -1453,9 +1448,7 @@ _SCHEDULE_DELAY_RE = re.compile(r"(\d+)\s*(روز|هفته|ماه|ساعت|دق�
 
 
 def _parse_schedule_delay(raw: str) -> int | None:
-    normalized = raw.translate(
-        str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
-    )
+    normalized = raw.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
     matches = list(_SCHEDULE_DELAY_RE.finditer(normalized))
     if not matches:
         return None
