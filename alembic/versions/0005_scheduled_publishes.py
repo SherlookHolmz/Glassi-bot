@@ -44,9 +44,7 @@ def upgrade() -> None:
             name="ck_scheduled_publishes_status",
         ),
         sa.ForeignKeyConstraint(["draft_id"], ["message_drafts.id"], ondelete="CASCADE"),
-        sa.ForeignKeyConstraint(
-            ["created_by_user_id"], ["user_accounts.id"], ondelete="RESTRICT"
-        ),
+        sa.ForeignKeyConstraint(["created_by_user_id"], ["user_accounts.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("batch_key", name="uq_scheduled_publishes_batch_key"),
     )
