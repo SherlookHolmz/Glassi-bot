@@ -28,7 +28,7 @@ def _parse_raffle_duration(raw: str) -> int | None:
         str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
     )
     matches = list(_DURATION_RE.finditer(normalized))
-    if not matches or re.search(r"[^\s،,;+]", _DURATION_RE.sub("", normalized)):
+    if not matches or re.search(r"[^\s،,;+و]", _DURATION_RE.sub("", normalized)):
         return None
     factors = {"دقیقه": 60, "ساعت": 3600, "روز": 86400, "هفته": 604800, "ماه": 2592000}
     seconds = sum(int(match.group(1)) * factors[match.group(2)] for match in matches)
