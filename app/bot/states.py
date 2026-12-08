@@ -10,6 +10,7 @@ class MessageStudioStates(StatesGroup):
     waiting_quick_labels = State()
     waiting_ai_text_prompt = State()
     waiting_ai_image_prompt = State()
+    waiting_schedule_delay = State()
     waiting_media = State()
     selecting_destinations = State()
     waiting_template_save_title = State()
