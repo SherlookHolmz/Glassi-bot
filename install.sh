@@ -5,7 +5,7 @@ set -Eeuo pipefail
 # No web-server, firewall, inbound-port, or third-party database changes.
 
 readonly REPO_URL="https://github.com/SherlookHolmz/Glassi-bot.git"
-readonly BRANCH="release/easy-installer-v3"
+readonly BRANCH="feature/giveaways-scheduler-gemini"
 readonly INSTALL_DIR="/opt/glassi-bot"
 readonly DATA_DIR="/var/lib/glassi-bot"
 readonly CONFIG_DIR="/etc/glassi-bot"
