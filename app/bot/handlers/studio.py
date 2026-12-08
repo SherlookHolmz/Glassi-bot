@@ -1449,7 +1449,7 @@ async def publish_menu_callback(
         )
 
 
-_SCHEDULE_DELAY_RE = re.compile(r"(\\d+)\\s*(روز|هفته|ماه|ساعت|دقیقه|ثانیه)")
+_SCHEDULE_DELAY_RE = re.compile(r"(\d+)\s*(روز|هفته|ماه|ساعت|دقیقه|ثانیه)")
 
 
 def _parse_schedule_delay(raw: str) -> int | None:
@@ -1460,7 +1460,7 @@ def _parse_schedule_delay(raw: str) -> int | None:
     if not matches:
         return None
     remainder = _SCHEDULE_DELAY_RE.sub("", normalized)
-    if re.search(r"[^\\s،,;+]", remainder):
+    if re.search(r"[^\s،,;+]", remainder):
         return None
     factors = {
         "ثانیه": 1,
