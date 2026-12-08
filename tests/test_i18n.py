@@ -56,7 +56,7 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
         reset_language_context(tokens)
     assert translated.inline_keyboard[0][0].text == "✨ Create message"
     assert translated.inline_keyboard[0][0].callback_data == "menu:studio"
-    assert translated.inline_keyboard[1][0].text == "لغو"
+    assert translated.inline_keyboard[1][0].text == "Cancel"
 
     reply_markup = ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="لغو")]],
@@ -68,7 +68,7 @@ def test_keyboard_translation_changes_labels_but_preserves_callback_data():
         translated_reply = _translate_markup(reply_markup)
     finally:
         reset_language_context(tokens)
-    assert translated_reply.keyboard[0][0].text == "لغو"
+    assert translated_reply.keyboard[0][0].text == "Cancel"
     assert translated_reply.input_field_placeholder == "Select a channel or group"
 
 
