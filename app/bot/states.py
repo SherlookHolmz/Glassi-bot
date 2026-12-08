@@ -17,3 +17,9 @@ class MessageStudioStates(StatesGroup):
     waiting_template_title = State()
     waiting_template_text = State()
     waiting_template_buttons = State()
+
+
+class RaffleStates(StatesGroup):
+    waiting_channel = State()
+    waiting_prize = State()
+    waiting_duration = State()
