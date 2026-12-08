@@ -558,7 +558,12 @@ def build_inline_keyboard(
             native_style = _NATIVE_BUTTON_STYLE.get(spec.color) if use_native else None
             if native_style is not None:
                 kwargs["style"] = native_style
-                label = spec.text
+                prefix = GLASS_COLOR_PREFIX[spec.color]
+                label = (
+                    spec.text[len(prefix) :]
+                    if prefix and spec.text.startswith(prefix)
+                    else spec.text
+                )
             else:
                 prefix = GLASS_COLOR_PREFIX[spec.color]
                 label = (

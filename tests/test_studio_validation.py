@@ -126,6 +126,11 @@ def test_build_inline_keyboard_handles_emoji_fallback_and_length_bounds():
     with pytest.raises(ValidationError, match="نشان رنگ"):
         parse_buttons_input(f"{'A' * 63} | url | https://example.com | آبی")
 
+    native_markup = build_inline_keyboard(rows, allow_native_style=True)
+    assert native_markup is not None
+    assert native_markup.inline_keyboard[0][0].text == "لینک آبی"
+    assert native_markup.inline_keyboard[0][0].style == "primary"
+
 
 def test_corrupted_db_json_decoders_fail_safely():
     with pytest.raises(ValidationError):
