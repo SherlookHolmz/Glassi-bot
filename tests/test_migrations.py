@@ -107,7 +107,10 @@ def test_user_language_migration_preserves_existing_user_rows(tmp_path):
     )
     with closing(sqlite3.connect(database_path)) as connection:
         row = connection.execute(
-            "SELECT telegram_user_id, first_name, language FROM user_accounts WHERE telegram_user_id = ?",
+            (
+                "SELECT telegram_user_id, first_name, language "
+                "FROM user_accounts WHERE telegram_user_id = ?"
+            ),
             (123456,),
         ).fetchone()
         assert row == (123456, "Existing Owner", "auto")
