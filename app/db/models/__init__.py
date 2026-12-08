@@ -11,6 +11,8 @@ from app.db.models.message_draft import (
     PublishBatchStatus,
     TemplateKind,
 )
+from app.db.models.raffle import Raffle, RaffleEntry
+from app.db.models.scheduled_publish import ScheduledPublish
 from app.db.models.user_account import UserAccount, UserRole
 
 __all__ = [
@@ -24,6 +26,9 @@ __all__ = [
     "PublishAttemptStatus",
     "PublishBatch",
     "PublishBatchStatus",
+    "Raffle",
+    "RaffleEntry",
+    "ScheduledPublish",
     "TemplateKind",
     "UserAccount",
     "UserRole",

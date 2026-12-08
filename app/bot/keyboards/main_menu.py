@@ -13,6 +13,7 @@ def main_menu(actor: UserIdentity) -> InlineKeyboardMarkup:
                 callback_data="menu:destinations",
             )
         ],
+        [InlineKeyboardButton(text="🎁 قرعه‌کشی کانال", callback_data="menu:raffle")],
         [InlineKeyboardButton(text="⚙️ تنظیمات و راهنما", callback_data="menu:more")],
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)

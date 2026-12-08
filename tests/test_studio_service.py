@@ -123,6 +123,24 @@ async def test_personal_template_crud_ownership_and_snapshot_isolation(studio_ac
 
 
 @pytest.mark.asyncio
+async def test_personal_template_preserves_generated_media(studio_actors):
+    service, _owner, admin_a, _admin_b = studio_actors
+    source = await service.create_draft(admin_a, title="قالب تصویری")
+    await service.set_text(admin_a, source.id, "کپشن تصویر")
+    await service.add_media_item(admin_a, source.id, MediaItemSpec("photo", "generated-photo-id"))
+
+    template = await service.create_template_from_draft(admin_a, source.id)
+    assert len(template.media) == 1
+    assert template.media[0].file_id == "generated-photo-id"
+
+    target = await service.create_draft(admin_a, title="پیش‌نویس مقصد")
+    applied = await service.apply_template_to_draft(admin_a, target.id, template.id)
+    assert applied.content_type == ContentType.PHOTO
+    assert applied.text_html == "کپشن تصویر"
+    assert [item.file_id for item in applied.media] == ["generated-photo-id"]
+
+
+@pytest.mark.asyncio
 async def test_deactivated_actor_with_stale_identity_is_denied_everywhere(database, studio_actors):
     service, stale_owner, stale_admin_a, _admin_b = studio_actors
 

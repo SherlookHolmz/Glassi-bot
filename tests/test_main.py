@@ -17,6 +17,7 @@ def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
         _env_file=None,
         telegram_bot_token="local-test-token",
         owner_telegram_id=101,
+        gemini_api_key="test-gemini-secret-key-value",
     )
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
 
@@ -26,7 +27,9 @@ def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
     assert output["status"] == "valid"
     assert output["bot_token_configured"] is True
     assert output["owner_id_configured"] is True
+    assert output["gemini_configured"] is True
     assert "local-test-token" not in json.dumps(output)
+    assert "test-gemini-secret-key-value" not in json.dumps(output)
 
 
 @pytest.mark.asyncio
@@ -82,9 +85,19 @@ async def test_application_starts_recovers_batches_before_polling_and_closes_res
             events.append("publish-recovery")
             return 1
 
+        async def recover_interrupted(self):
+            return 0
+
+        async def process_due(self, _bot):
+            return 0
+
     class FakeDispatcher:
         def __getitem__(self, key):
             if key == "publishing_service":
+                return FakePublishingService()
+            if key == "scheduled_publish_service":
+                return FakePublishingService()
+            if key == "raffle_service":
                 return FakePublishingService()
             raise KeyError(key)
 
@@ -202,12 +215,22 @@ async def test_embedded_web_server_is_the_single_process_signal_owner(monkeypatc
             events.append("publish-recovery")
             return 0
 
+        async def recover_interrupted(self):
+            return 0
+
+        async def process_due(self, _bot):
+            return 0
+
     class FakeDispatcher:
         def __init__(self):
             self.stop_event = asyncio.Event()
 
         def __getitem__(self, key):
-            if key == "publishing_service":
+            if key in {
+                "publishing_service",
+                "scheduled_publish_service",
+                "raffle_service",
+            }:
                 return FakePublishingService()
             raise KeyError(key)
 
@@ -296,9 +319,19 @@ async def test_database_and_storage_close_even_when_bot_session_close_fails(monk
         async def recover_interrupted_sends(self):
             return 0
 
+        async def recover_interrupted(self):
+            return 0
+
+        async def process_due(self, _bot):
+            return 0
+
     class FakeDispatcher:
         def __getitem__(self, key):
-            if key == "publishing_service":
+            if key in {
+                "publishing_service",
+                "scheduled_publish_service",
+                "raffle_service",
+            }:
                 return FakePublishingService()
             raise KeyError(key)
 

@@ -55,6 +55,7 @@ class TemplateInfo:
     template_kind: TemplateKind
     text_html: str | None
     buttons: list[list[ButtonSpec]]
+    media: list[MediaItemSpec]
     is_corrupt: bool = False
 
 
@@ -446,10 +447,13 @@ class MessageStudioService:
                 raise ValidationError("پیش‌نویس پیدا نشد یا دسترسی به آن مجاز نیست.")
 
             buttons = decode_stored_buttons(draft.buttons_json)
-            if not draft.text_html and not buttons:
-                raise ValidationError("برای ذخیره قالب، پیش‌نویس باید حداقل متن یا دکمه داشته باشد.")
+            media = decode_stored_media(draft.media_json)
+            if not draft.text_html and not buttons and not media:
+                raise ValidationError(
+                    "برای ذخیره قالب، پیش‌نویس باید حداقل متن، دکمه یا رسانه داشته باشد."
+                )
             sanitized_html = (
-                validate_telegram_html(draft.text_html, is_caption=False).html
+                validate_telegram_html(draft.text_html, is_caption=bool(media)).html
                 if draft.text_html
                 else None
             )
@@ -465,6 +469,7 @@ class MessageStudioService:
                 template_kind=tpl_kind,
                 text_html=sanitized_html,
                 buttons_json=[[btn.to_dict() for btn in row] for row in buttons],
+                media_json=[item.to_dict() for item in media],
             )
             session.add(template)
             await session.flush()
@@ -501,6 +506,7 @@ class MessageStudioService:
                             template_kind=TemplateKind.CUSTOM,
                             text_html=None,
                             buttons=[],
+                            media=[],
                             is_corrupt=True,
                         )
                     )
@@ -532,11 +538,12 @@ class MessageStudioService:
                 raise ValidationError("قالب پیدا نشد یا دسترسی به آن مجاز نیست.")
             if title is not None:
                 template.title = self._validate_title(title)
+            media = decode_stored_media(template.media_json)
             if raw_html is not None:
                 if not isinstance(raw_html, str):
                     raise ValidationError("متن قالب باید رشته باشد.")
                 template.text_html = (
-                    validate_telegram_html(raw_html, is_caption=False).html
+                    validate_telegram_html(raw_html, is_caption=bool(media)).html
                     if raw_html.strip()
                     else None
                 )
@@ -544,9 +551,11 @@ class MessageStudioService:
                 if not isinstance(raw_buttons_text, str):
                     raise ValidationError("متن دکمه‌های قالب باید رشته باشد.")
                 rows = parse_buttons_input(raw_buttons_text) if raw_buttons_text.strip() else []
+                if len(media) > 1 and rows:
+                    raise ValidationError("قالب آلبوم نمی‌تواند دکمه Inline داشته باشد.")
                 template.buttons_json = [[btn.to_dict() for btn in row] for row in rows]
-            if not template.text_html and not template.buttons_json:
-                raise ValidationError("قالب باید حداقل متن یا یک دکمه داشته باشد.")
+            if not template.text_html and not template.buttons_json and not media:
+                raise ValidationError("قالب باید حداقل متن، دکمه یا رسانه داشته باشد.")
             await session.flush()
             return self._to_template_info(template)
 
@@ -573,18 +582,27 @@ class MessageStudioService:
                 raise ValidationError("قالب پیدا نشد یا دسترسی به آن مجاز نیست.")
 
             buttons = decode_stored_buttons(template.buttons_json)
-            media = decode_stored_media(draft.media_json)
-            if draft.content_type == ContentType.ALBUM.value and buttons:
+            media = decode_stored_media(template.media_json)
+            content_type = (
+                ContentType.ALBUM
+                if len(media) > 1
+                else ContentType(media[0].media_type)
+                if media
+                else ContentType.TEXT
+            )
+            if content_type == ContentType.ALBUM and buttons:
                 raise ValidationError(
                     "قالب دارای دکمه Inline است و روی پیش‌نویس آلبوم اعمال نمی‌شود."
                 )
             sanitized_html = (
-                validate_telegram_html(template.text_html, is_caption=len(media) > 0).html
+                validate_telegram_html(template.text_html, is_caption=bool(media)).html
                 if template.text_html
                 else None
             )
             draft.text_html = sanitized_html
             draft.buttons_json = [[btn.to_dict() for btn in row] for row in buttons]
+            draft.media_json = [item.to_dict() for item in media]
+            draft.content_type = content_type.value
             draft.template_kind = template.template_kind
             await session.flush()
             return self._to_draft_info(draft)
@@ -613,4 +631,5 @@ class MessageStudioService:
             template_kind=TemplateKind(template.template_kind),
             text_html=template.text_html,
             buttons=decode_stored_buttons(template.buttons_json),
+            media=decode_stored_media(template.media_json),
         )

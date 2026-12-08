@@ -180,6 +180,12 @@ class MessageTemplate(Base):
         nullable=False,
         default=list,
     )
+    media_json: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON,
+        nullable=False,
+        default=list,
+        server_default=text("'[]'"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

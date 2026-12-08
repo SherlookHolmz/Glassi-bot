@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+import re
 from typing import Any
 
 from aiogram.enums import ChatType
@@ -33,6 +34,15 @@ class AuthorizationMiddleware:
             chat = event.chat
         else:
             chat = event.message.chat if event.message is not None else None
+
+        # Public raffle participants may start the bot through this exact private deep link.
+        if (
+            isinstance(event, Message)
+            and chat is not None
+            and chat.type == ChatType.PRIVATE
+            and re.fullmatch(r"/start(?:@\w+)?\s+raffle_\d+", event.text or "")
+        ):
+            return await handler(event, data)
 
         if chat is None or chat.type != ChatType.PRIVATE:
             language = detect_language(sender.language_code)
