@@ -10,7 +10,7 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from app.bot.keyboards.studio import (
     buttons_manager_keyboard,
@@ -35,6 +35,7 @@ from app.db.models.message_draft import (
     TemplateKind,
 )
 from app.services.destinations import DestinationService
+from app.services.gemini import GeminiError, GeminiService
 from app.services.publishing import PublishBatchResult, PublishingService
 from app.services.studio import DraftInfo, MessageStudioService, TemplateInfo
 from app.services.studio_validation import MediaItemSpec, ValidationError
@@ -286,6 +287,129 @@ async def archive_draft_callback(
     await state.clear()
     await callback.answer("پیش‌نویس بایگانی شد.")
     await _render_entry(callback, actor, studio_service)
+
+
+@router.callback_query(F.data.startswith("studio:ai:text:"))
+async def prompt_ai_text_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").rsplit(":", 1)[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    if not gemini_service.is_configured:
+        await callback.answer("کلید Gemini روی سرور تنظیم نشده است.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_ai_text_prompt)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "✨ بگو چه متنی می‌خواهی بسازم یا متن فعلی را چطور تغییر بدهم.\n"
+            "اگر پیش‌نویس متن داشته باشد، هوش مصنوعی آن را هم در نظر می‌گیرد.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_ai_text_prompt), F.text)
+async def receive_ai_text_prompt(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    draft = await studio_service.get_draft(actor, draft_id)
+    if draft is None:
+        await state.clear()
+        await message.answer("پیش‌نویس پیدا نشد.")
+        return
+    await message.answer("⏳ هوش مصنوعی در حال نوشتن متن است...")
+    try:
+        generated = await gemini_service.generate_text(
+            message.text or "",
+            existing_text=draft.text_html,
+        )
+        updated = await studio_service.set_text(actor, draft_id, escape(generated))
+    except (GeminiError, ValidationError) as exc:
+        await message.answer(f"❌ {escape(str(exc))}")
+        return
+    await message.answer("✅ متن ساخته شد و در پیش‌نویس ذخیره شد.")
+    await _show_editor(message, updated, state)
+
+
+@router.callback_query(F.data.startswith("studio:ai:image:"))
+async def prompt_ai_image_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").rsplit(":", 1)[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    if not gemini_service.is_configured:
+        await callback.answer("کلید Gemini روی سرور تنظیم نشده است.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_ai_image_prompt)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🎨 عکس موردنظرت را با جزئیات توصیف کن. تصویر ساخته‌شده به همین پیش‌نویس اضافه می‌شود.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_ai_image_prompt), F.text)
+async def receive_ai_image_prompt(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    if await studio_service.get_draft(actor, draft_id) is None:
+        await state.clear()
+        await message.answer("پیش‌نویس پیدا نشد.")
+        return
+    await message.answer("⏳ در حال ساخت تصویر با Gemini؛ ممکن است کمی طول بکشد...")
+    try:
+        generated = await gemini_service.generate_image(message.text or "")
+        uploaded = await message.bot.send_photo(
+            chat_id=message.chat.id,
+            photo=BufferedInputFile(generated.data, filename="glassi-ai-image.png"),
+            caption="تصویر ساخته‌شده؛ در حال ذخیره در پیش‌نویس...",
+        )
+        photo = uploaded.photo[-1]
+        updated = await studio_service.add_media_item(
+            actor,
+            draft_id,
+            MediaItemSpec("photo", photo.file_id, photo.file_unique_id),
+        )
+    except (GeminiError, ValidationError, TelegramAPIError) as exc:
+        await message.answer(f"❌ {escape(str(exc))[:500]}")
+        return
+    await message.answer("✅ تصویر به پیش‌نویس اضافه شد.")
+    await _show_editor(message, updated, state)
 
 
 @router.callback_query(F.data.startswith("studio:content:"))
