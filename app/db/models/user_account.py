@@ -31,6 +31,7 @@ class UserAccount(Base):
     __table_args__ = (
         CheckConstraint("telegram_user_id > 0", name="ck_user_accounts_telegram_id_positive"),
         CheckConstraint("role IN ('owner', 'admin')", name="ck_user_accounts_role"),
+        CheckConstraint("language IN ('auto', 'fa', 'en')", name="ck_user_accounts_language"),
         Index("ix_user_accounts_role_active", "role", "is_active"),
     )
 
@@ -40,6 +41,12 @@ class UserAccount(Base):
     username: Mapped[str | None] = mapped_column(String(64), nullable=True)
     first_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
     last_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    language: Mapped[str] = mapped_column(
+        String(8),
+        nullable=False,
+        default="auto",
+        server_default=text("'auto'"),
+    )
     is_active: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,
