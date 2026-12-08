@@ -17,6 +17,7 @@ from aiogram.types import (
 
 from app.bot.states import RaffleStates
 from app.services.raffles import RaffleError, RaffleService
+from app.services.users import UserIdentity
 
 router = Router(name="raffles")
 _DURATION_RE = re.compile(r"(\d+)\s*(دقیقه|ساعت|روز|هفته|ماه)")
@@ -102,6 +103,7 @@ async def receive_raffle_prize(message: Message, state: FSMContext) -> None:
 @router.message(RaffleStates.waiting_duration, F.text)
 async def receive_raffle_duration(
     message: Message,
+    actor: UserIdentity,
     state: FSMContext,
     raffle_service: RaffleService,
 ) -> None:
@@ -119,18 +121,19 @@ async def receive_raffle_duration(
         await message.answer("اطلاعات قرعه‌کشی ناقص است؛ از منوی قرعه‌کشی دوباره شروع کن.")
         return
     closes_at = datetime.now(UTC) + timedelta(seconds=seconds)
+    raffle_id: int | None = None
     try:
+        bot_info = await message.bot.get_me()
+        if not bot_info.username:
+            raise RaffleError("نام کاربری ربات قابل دریافت نیست.")
         raffle_id = await raffle_service.create(
-            created_by_user_id=(await message.bot.get_me()).id,
+            created_by_user_id=actor.id,
             channel_id=channel_id,
             channel_title=str(data.get("raffle_channel_title") or "Channel"),
             channel_username=data.get("raffle_channel_username"),
             prize=prize,
             closes_at=closes_at,
         )
-        bot_info = await message.bot.get_me()
-        if not bot_info.username:
-            raise RaffleError("نام کاربری ربات قابل دریافت نیست.")
         join_url = f"https://t.me/{bot_info.username}?start=raffle_{raffle_id}"
         keyboard = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -151,6 +154,8 @@ async def receive_raffle_duration(
         )
         await raffle_service.set_post_message(raffle_id, post.message_id)
     except (RaffleError, TelegramAPIError) as exc:
+        if raffle_id is not None:
+            await raffle_service.mark_failed(raffle_id)
         await message.answer(f"❌ ساخت قرعه‌کشی ناموفق بود: {escape(str(exc))[:400]}")
         await state.clear()
         return
