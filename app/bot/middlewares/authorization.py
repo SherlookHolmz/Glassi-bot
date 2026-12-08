@@ -40,7 +40,7 @@ class AuthorizationMiddleware:
             isinstance(event, Message)
             and chat is not None
             and chat.type == ChatType.PRIVATE
-            and re.fullmatch(r"/start(?:@\\w+)?\\s+raffle_\\d+", event.text or "")
+            and re.fullmatch(r"/start(?:@\w+)?\s+raffle_\d+", event.text or "")
         ):
             return await handler(event, data)
 
