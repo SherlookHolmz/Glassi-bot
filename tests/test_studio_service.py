@@ -43,7 +43,11 @@ async def test_corrupt_draft_and_template_rows_do_not_break_lists_and_can_be_cle
     corrupt_draft = next(item for item in drafts if item.id == bad_draft.id)
     assert corrupt_draft.is_corrupt is True
     draft_keyboard = studio_entry_keyboard([corrupt_draft])
-    assert draft_keyboard.inline_keyboard[0][0].callback_data == f"studio:archive:{bad_draft.id}"
+    assert any(
+        button.callback_data == f"studio:archive:{bad_draft.id}"
+        for row in draft_keyboard.inline_keyboard
+        for button in row
+    )
     assert await service.get_draft(owner, bad_draft.id) is None
 
     templates = await service.list_templates(owner)

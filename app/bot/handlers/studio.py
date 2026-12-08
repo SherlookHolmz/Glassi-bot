@@ -127,10 +127,11 @@ async def _show_editor(
     )
     text = _draft_summary(draft)
     markup = draft_editor_keyboard(draft)
-    if isinstance(target, Message):
+    target_message = getattr(target, "message", None)
+    if target_message is None:
         await target.answer(text, reply_markup=markup, parse_mode="HTML")
-    elif target.message is not None:
-        await target.message.edit_text(text, reply_markup=markup, parse_mode="HTML")
+    else:
+        await target_message.edit_text(text, reply_markup=markup, parse_mode="HTML")
 
 
 async def _render_entry(
@@ -141,10 +142,11 @@ async def _render_entry(
     drafts = await studio_service.list_drafts(actor)
     text = "<b>✨ استودیو ساخت پیام</b>\nیکی از قالب‌ها یا پیش‌نویس‌های اخیر را انتخاب کن:"
     markup = studio_entry_keyboard(drafts)
-    if isinstance(target, Message):
+    target_message = getattr(target, "message", None)
+    if target_message is None:
         await target.answer(text, reply_markup=markup, parse_mode="HTML")
-    elif target.message is not None:
-        await target.message.edit_text(text, reply_markup=markup, parse_mode="HTML")
+    else:
+        await target_message.edit_text(text, reply_markup=markup, parse_mode="HTML")
 
 
 @router.message(Command("studio"))

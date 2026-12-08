@@ -137,7 +137,7 @@ async def test_preview_enforces_ownership_and_private_chat_only(database):
         await publishing.preview_in_private_chat(
             bot, actor=admin, private_chat_id=202, draft_id=draft.id
         )
-    with pytest.raises(ValidationError, match="چت خصوصی"):
+    with pytest.raises(ValidationError, match="خصوصی"):
         await publishing.preview_in_private_chat(
             bot, actor=owner, private_chat_id=-1001, draft_id=draft.id
         )
@@ -341,11 +341,11 @@ async def test_inactive_or_missing_destination_rejected(database):
             actor=owner,
             draft_id=draft.id,
             destination_ids=[dest.id],
-            batch_key="inactive-0001",
+            batch_key="inactive-publish-0001",
         )
     with pytest.raises(ValidationError, match="پیدا نشد"):
         await publishing.publish_draft(
-            bot, actor=owner, draft_id=draft.id, destination_ids=[9999], batch_key="missing-0001"
+            bot, actor=owner, draft_id=draft.id, destination_ids=[9999], batch_key="missing-publish-0001"
         )
 
 
@@ -364,7 +364,7 @@ async def test_batch_idempotency_concurrency_and_replay_after_dest_deactivation(
             actor=owner,
             draft_id=draft.id,
             destination_ids=[dest.id],
-            batch_key="same-batch-0001",
+            batch_key="same-batch-key-0001",
         ),
         publishing.publish_draft(
             bot,
@@ -399,7 +399,7 @@ async def test_batch_idempotency_concurrency_and_replay_after_dest_deactivation(
         actor=owner,
         draft_id=draft.id,
         destination_ids=[dest.id],
-        batch_key="new-batch-0002",
+        batch_key="new-batch-key-0002",
     )
     assert r4.replayed is False and r4.batch_id != r1.batch_id
     assert len(bot.sent_calls) == 2

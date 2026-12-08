@@ -278,7 +278,7 @@ class PublishingService:
         draft_id: int,
     ) -> list[int]:
         if private_chat_id <= 0 or private_chat_id != actor.telegram_user_id:
-            raise ValidationError("پیش‌نمایش فقط در گفت‌وگوی خصوصی خودت مجاز است.")
+            raise ValidationError("پیش‌نمایش فقط در چت خصوصی خودت مجاز است.")
         async with self._sessions() as session:
             draft_row = await session.scalar(MessageStudioService._draft_query(actor, draft_id))
             if draft_row is None:
