@@ -58,6 +58,10 @@ case "${ID:-}" in
 esac
 [[ -d /run/systemd/system ]] || die "این سیستم از systemd استفاده نمی‌کند؛ نصب خودکار ممکن نیست."
 
+if systemctl is-active --quiet glassi-bot.service; then
+  die "سرویس Glassi Bot از قبل در حال اجراست؛ ابتدا وضعیت نصب فعلی را بررسی کنید."
+fi
+
 if [[ -e "$SERVICE_FILE" ]]; then
   grep -qF "WorkingDirectory=$INSTALL_DIR" "$SERVICE_FILE" &&
   grep -qF "User=$SERVICE_USER" "$SERVICE_FILE" ||
@@ -170,6 +174,22 @@ runuser -u "$SERVICE_USER" -- bash -c '
   cd "$2"
   exec "$2/.venv/bin/python" -m app --check-config
 ' _ "$ENV_FILE" "$INSTALL_DIR"
+
+if [[ -f "$DATA_DIR/glassi.db" ]]; then
+  info "در حال تهیه نسخه پشتیبان از دیتابیس موجود..."
+  BACKUP_DIR="$DATA_DIR/backups"
+  install -d -o "$SERVICE_USER" -g "$SERVICE_GROUP" -m 0700 "$BACKUP_DIR"
+  BACKUP_FILE="$BACKUP_DIR/glassi-$(date +%Y%m%d-%H%M%S).db"
+  runuser -u "$SERVICE_USER" -- "$INSTALL_DIR/.venv/bin/python" -c '
+import sqlite3, sys
+source = sqlite3.connect(sys.argv[1])
+target = sqlite3.connect(sys.argv[2])
+source.backup(target)
+target.close()
+source.close()
+' "$DATA_DIR/glassi.db" "$BACKUP_FILE"
+  ok "نسخه پشتیبان دیتابیس ذخیره شد."
+fi
 
 info "در حال آماده‌سازی دیتابیس..."
 runuser -u "$SERVICE_USER" -- bash -c '
