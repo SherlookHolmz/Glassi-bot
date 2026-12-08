@@ -47,6 +47,9 @@ def test_initial_alembic_migrations_on_fresh_database(tmp_path):
             "message_templates",
             "publish_batches",
             "publish_attempts",
+            "scheduled_publishes",
+            "raffles",
+            "raffle_entries",
         } <= tables
         assert connection.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
     if os.name == "posix":
