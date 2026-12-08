@@ -1,0 +1,33 @@
+[Unit]
+Description=Glassi Bot - Telegram Channel Studio
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=glassi-bot
+Group=glassi-bot
+WorkingDirectory=/opt/glassi-bot
+EnvironmentFile=/etc/glassi-bot/glassi-bot.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/glassi-bot/.venv/bin/python -m app
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+
+# Initial resource budget; measure alongside other services before enabling.
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=64
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/glassi-bot
+UMask=0077
+LockPersonality=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target
