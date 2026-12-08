@@ -119,6 +119,111 @@ def test_publish_result_formatter_stays_within_telegram_utf16_limit():
 
 
 @pytest.mark.asyncio
+async def test_quick_link_button_wizard_colored_and_plain_modes(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    service = MessageStudioService(database.sessions)
+    state = FakeState()
+    draft = await service.create_draft(owner, title="Quick links")
+
+    await studio.quick_buttons_start(
+        FakeCallback(f"studio:quick:start:colored:{draft.id}"), owner, service, state
+    )
+    links_message = FakeMessage("https://example.com https://t.me/example")
+    links_message.caption = None
+    links_message.entities = []
+    links_message.caption_entities = []
+    await studio.receive_quick_links(links_message, state)
+    assert len(state.data["quick_links"]) == 2
+    assert "رنگ" in links_message.responses[-1][0]
+
+    color_callback = FakeCallback(f"studio:quick:color:success:{draft.id}")
+    await studio.quick_buttons_color(color_callback, state)
+    assert state.data["quick_color"] == "success"
+
+    layout_callback = FakeCallback(f"studio:quick:layout:2:{draft.id}")
+    await studio.quick_buttons_layout(layout_callback, state)
+    assert "سبز" in layout_callback.message.edits[-1][0]
+    assert "۲ دکمه" in layout_callback.message.edits[-1][0]
+
+    confirm_callback = FakeCallback(f"studio:quick:confirm:{draft.id}")
+    await studio.quick_buttons_confirm(confirm_callback, owner, service, state)
+    saved = await service.get_draft(owner, draft.id)
+    assert saved is not None
+    assert len(saved.buttons) == 1
+    assert len(saved.buttons[0]) == 2
+    assert saved.buttons[0][0].color.value == "green"
+    assert state.data["quick_links"] == []
+
+    # The plain mode skips color selection and keeps its mode in the confirmation keyboard.
+    await studio.quick_buttons_start(
+        FakeCallback(f"studio:quick:start:plain:{draft.id}"), owner, service, state
+    )
+    plain_message = FakeMessage("https://example.org")
+    plain_message.caption = None
+    plain_message.entities = []
+    plain_message.caption_entities = []
+    await studio.receive_quick_links(plain_message, state)
+    assert "چند دکمه" in plain_message.responses[-1][0]
+
+    plain_layout = FakeCallback(f"studio:quick:layout:1:{draft.id}")
+    await studio.quick_buttons_layout(plain_layout, state)
+    confirm_markup = plain_layout.message.edits[-1][1]["reply_markup"]
+    assert any(
+        button.callback_data == f"studio:quick:start:plain:{draft.id}"
+        for row in confirm_markup.inline_keyboard
+        for button in row
+    )
+
+    await studio.quick_buttons_confirm(
+        FakeCallback(f"studio:quick:confirm:{draft.id}"), owner, service, state
+    )
+    saved = await service.get_draft(owner, draft.id)
+    assert saved is not None
+    assert len(saved.buttons) == 1
+    assert saved.buttons[0][0].color.value == "none"
+
+
+@pytest.mark.asyncio
+async def test_quick_link_wizard_rejects_expired_and_invalid_inputs(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    service = MessageStudioService(database.sessions)
+    state = FakeState()
+
+    expired_message = FakeMessage("https://example.com")
+    await studio.receive_quick_links(expired_message, state)
+    assert await state.get_state() is None
+    assert "منقضی" in expired_message.responses[0][0]
+
+    draft = await service.create_draft(owner, title="Quick links validation")
+    await state.update_data(draft_id=draft.id, quick_links=[], quick_mode="colored")
+    invalid_links = FakeMessage("no link here")
+    invalid_links.caption = None
+    invalid_links.entities = []
+    invalid_links.caption_entities = []
+    await studio.receive_quick_links(invalid_links, state)
+    assert "لینکی پیدا نکردم" in invalid_links.responses[0][0]
+
+    too_many = FakeMessage(" ".join(f"https://example{i}.com" for i in range(21)))
+    too_many.caption = None
+    too_many.entities = []
+    too_many.caption_entities = []
+    await studio.receive_quick_links(too_many, state)
+    assert "حداکثر ۲۰" in too_many.responses[0][0]
+
+    invalid_color = FakeCallback(f"studio:quick:color:purple:{draft.id}")
+    await studio.quick_buttons_color(invalid_color, state)
+    assert invalid_color.answers[0][1]["show_alert"] is True
+
+    stale_layout = FakeCallback(f"studio:quick:layout:2:{draft.id}")
+    await studio.quick_buttons_layout(stale_layout, state)
+    assert stale_layout.answers[0][1]["show_alert"] is True
+
+    stale_confirm = FakeCallback(f"studio:quick:confirm:{draft.id}")
+    await studio.quick_buttons_confirm(stale_confirm, owner, service, state)
+    assert stale_confirm.answers[0][1]["show_alert"] is True
+
+
+@pytest.mark.asyncio
 async def test_publish_continues_when_callback_acknowledgement_fails(database):
     owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
     studio_service = MessageStudioService(database.sessions)
