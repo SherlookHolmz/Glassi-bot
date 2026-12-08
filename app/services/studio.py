@@ -506,6 +506,7 @@ class MessageStudioService:
                             template_kind=TemplateKind.CUSTOM,
                             text_html=None,
                             buttons=[],
+                            media=[],
                             is_corrupt=True,
                         )
                     )
