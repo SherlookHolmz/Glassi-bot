@@ -302,7 +302,10 @@ async def open_content_menu_callback(
     await callback.answer()
     if callback.message is not None:
         await callback.message.edit_text(
-            f"<b>✍️ محتوای پیام #{draft.id}</b>\\nاینجا متن، عکس و دکمه لینک‌دار را مدیریت کن:",
+            (
+                f"<b>✍️ محتوای پیام #{draft.id}</b>\\n"
+                "اینجا متن، عکس و دکمه لینک‌دار را مدیریت کن:"
+            ),
             reply_markup=draft_content_keyboard(draft.id),
             parse_mode="HTML",
         )
@@ -322,7 +325,10 @@ async def open_options_menu_callback(
     await callback.answer()
     if callback.message is not None:
         await callback.message.edit_text(
-            f"<b>⚙️ تنظیمات پیام #{draft.id}</b>\\nقالب، عنوان و تنظیمات انتشار را از اینجا تغییر بده:",
+            (
+                f"<b>⚙️ تنظیمات پیام #{draft.id}</b>\\n"
+                "قالب، عنوان و تنظیمات انتشار را از اینجا تغییر بده:"
+            ),
             reply_markup=draft_options_keyboard(draft),
             parse_mode="HTML",
         )
