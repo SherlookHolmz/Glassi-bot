@@ -233,9 +233,11 @@ def _validate_link_url(raw_url: str, *, schemes: frozenset[str] = ALLOWED_URL_SC
         if parsed.username is not None or parsed.password is not None:
             raise ValidationError("آدرس لینک نباید شامل نام کاربری یا گذرواژه باشد.")
         try:
-            parsed.port
+            port = parsed.port
         except ValueError as exc:
             raise ValidationError("شماره پورت در آدرس لینک نامعتبر است.") from exc
+        if port is not None and not 0 <= port <= 65535:
+            raise ValidationError("شماره پورت در آدرس لینک نامعتبر است.")
     if scheme == "tg" and not (parsed.netloc or parsed.path):
         raise ValidationError("لینک tg:// ناقص است.")
     return url
