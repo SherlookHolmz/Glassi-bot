@@ -47,7 +47,6 @@ printf 'به وب‌سرور، پورت‌های ۸۰/۴۴۳، فایروال ی
 
 need_cmd id
 need_cmd grep
-need_cmd git
 
 if [[ ! -r /etc/os-release ]]; then die "تشخیص سیستم‌عامل ممکن نیست."; fi
 . /etc/os-release
@@ -77,7 +76,7 @@ need_cmd apt-get
 need_cmd systemctl
 need_cmd runuser
 
-if ! command -v python3 >/dev/null 2>&1 || ! python3 -m venv --help >/dev/null 2>&1; then
+if ! command -v git >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1 || ! python3 -m venv --help >/dev/null 2>&1; then
   info "در حال نصب پیش‌نیازهای Python و Git..."
   export NEEDRESTART_MODE=l
   apt-get update
