@@ -85,9 +85,7 @@ def draft_content_keyboard(draft_id: int) -> InlineKeyboardMarkup:
                     callback_data=f"studio:buttons:{draft_id}",
                 )
             ],
-            [
-                InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}")
-            ],
+            [InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}")],
         ]
     )
 
@@ -122,11 +120,10 @@ def draft_options_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
                     callback_data=f"studio:archive:{draft.id}",
                 )
             ],
-            [
-                InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft.id}")
-            ],
+            [InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft.id}")],
         ]
     )
+
 
 def buttons_manager_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = [
