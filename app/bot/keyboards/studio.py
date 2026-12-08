@@ -94,9 +94,24 @@ def draft_editor_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
 
 def buttons_manager_keyboard(draft: DraftInfo) -> InlineKeyboardMarkup:
     rows: list[list[InlineKeyboardButton]] = [
-        [InlineKeyboardButton(text="✨ ساخت آسان دکمه شیشه‌ای رنگی", callback_data=f"studio:quick:start:colored:{draft.id}")],
-        [InlineKeyboardButton(text="🔗 ساخت آسان دکمه لینک‌دار ساده", callback_data=f"studio:quick:start:plain:{draft.id}")],
-        [InlineKeyboardButton(text="⚙️ ورود پیشرفته (متنی)", callback_data=f"studio:buttons_input:{draft.id}")],
+        [
+            InlineKeyboardButton(
+                text="✨ ساخت آسان دکمه شیشه‌ای رنگی",
+                callback_data=f"studio:quick:start:colored:{draft.id}",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                text="🔗 ساخت آسان دکمه لینک‌دار ساده",
+                callback_data=f"studio:quick:start:plain:{draft.id}",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                text="⚙️ ورود پیشرفته (متنی)",
+                callback_data=f"studio:buttons_input:{draft.id}",
+            )
+        ],
     ]
     for idx, row in enumerate(draft.buttons):
         preview = " | ".join(btn.text[:12] for btn in row)
@@ -267,9 +282,15 @@ def quick_color_keyboard(draft_id: int):
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="🔵 آبی", callback_data=f"studio:quick:color:primary:{draft_id}"),
-                InlineKeyboardButton(text="🟢 سبز", callback_data=f"studio:quick:color:success:{draft_id}"),
-                InlineKeyboardButton(text="🔴 قرمز", callback_data=f"studio:quick:color:danger:{draft_id}"),
+                InlineKeyboardButton(
+                    text="🔵 آبی", callback_data=f"studio:quick:color:primary:{draft_id}"
+                ),
+                InlineKeyboardButton(
+                    text="🟢 سبز", callback_data=f"studio:quick:color:success:{draft_id}"
+                ),
+                InlineKeyboardButton(
+                    text="🔴 قرمز", callback_data=f"studio:quick:color:danger:{draft_id}"
+                ),
             ],
             [InlineKeyboardButton(text="⬅️ لغو", callback_data=f"studio:open:{draft_id}")],
         ]
@@ -280,7 +301,10 @@ def quick_layout_keyboard(draft_id: int):
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
-                InlineKeyboardButton(text="عمودی · هر ردیف ۱ دکمه", callback_data=f"studio:quick:layout:1:{draft_id}"),
+                InlineKeyboardButton(
+                    text="عمودی · هر ردیف ۱ دکمه",
+                    callback_data=f"studio:quick:layout:1:{draft_id}",
+                ),
             ],
             [
                 InlineKeyboardButton(text="۲ دکمه در هر ردیف", callback_data=f"studio:quick:layout:2:{draft_id}"),
@@ -297,8 +321,18 @@ def quick_layout_keyboard(draft_id: int):
 def quick_confirm_keyboard(draft_id: int):
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="✅ تأیید و ثبت دکمه‌ها", callback_data=f"studio:quick:confirm:{draft_id}")],
-            [InlineKeyboardButton(text="🔄 شروع دوباره", callback_data=f"studio:quick:start:colored:{draft_id}")],
+            [
+                InlineKeyboardButton(
+                    text="✅ تأیید و ثبت دکمه‌ها",
+                    callback_data=f"studio:quick:confirm:{draft_id}",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="🔄 شروع دوباره",
+                    callback_data=f"studio:quick:start:colored:{draft_id}",
+                )
+            ],
             [InlineKeyboardButton(text="⬅️ بازگشت", callback_data=f"studio:open:{draft_id}")],
         ]
     )
