@@ -4,7 +4,6 @@ set -Eeuo pipefail
 # Glassi Bot guided installer.
 # Supported: Ubuntu/Debian with systemd. No inbound ports or web-server changes.
 
-APP_NAME="Glassi Bot"
 REPO_URL="https://github.com/SherlookHolmz/Glassi-bot.git"
 BRANCH="feature/easy-installer"
 INSTALL_DIR="/opt/glassi-bot"
@@ -49,6 +48,9 @@ need_cmd id
 need_cmd grep
 need_cmd getent
 need_cmd groupadd
+need_cmd useradd
+need_cmd usermod
+need_cmd tr
 
 if [[ ! -r /etc/os-release ]]; then die "تشخیص سیستم‌عامل ممکن نیست."; fi
 . /etc/os-release
@@ -69,6 +71,7 @@ if [[ -e "$SERVICE_FILE" ]]; then
 fi
 
 if [[ -e "$INSTALL_DIR" ]]; then
+  need_cmd git
   [[ -d "$INSTALL_DIR/.git" ]] || die "$INSTALL_DIR از قبل وجود دارد اما مخزن Git نیست؛ هیچ فایلی تغییر نکرد."
   git -C "$INSTALL_DIR" remote get-url origin | grep -qF "SherlookHolmz/Glassi-bot" ||
     die "پوشه نصب موجود به مخزن رسمی Glassi Bot متصل نیست؛ برای جلوگیری از بازنویسی متوقف شد."
@@ -205,8 +208,9 @@ install -o root -g root -m 0644 "$INSTALL_DIR/deploy/systemd/glassi-bot.service"
 systemctl daemon-reload
 systemctl enable --now glassi-bot.service
 
-sleep 3
-if systemctl is-active --quiet glassi-bot.service; then
+sleep 5
+RESTARTS="$(systemctl show -p NRestarts --value glassi-bot.service)"
+if systemctl is-active --quiet glassi-bot.service && [[ "$RESTARTS" == "0" ]]; then
   ok "سرویس Glassi Bot فعال است."
 else
   systemctl --no-pager --full status glassi-bot.service || true
