@@ -67,5 +67,6 @@ def destination_list(items: list[DestinationInfo]) -> InlineKeyboardMarkup:
                 )
             ]
         )
+    rows.append([InlineKeyboardButton(text="➕ افزودن کانال یا گروه", callback_data="menu:add_destination")])
     rows.append([InlineKeyboardButton(text="⬅️ منوی اصلی", callback_data="menu:home")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
