@@ -77,6 +77,7 @@ def _template_summary(tpl: TemplateInfo) -> str:
         f"<b>📄 قالب شخصی #{tpl.id}</b>\n"
         f"عنوان: <code>{escape(tpl.title)}</code>\n"
         f"دکمه‌ها: {btn_count} در {len(tpl.buttons)} ردیف\n"
+        f"رسانه‌ها: {len(tpl.media)}\n"
         f"متن:\n<code>{preview}</code>"
     )
 
