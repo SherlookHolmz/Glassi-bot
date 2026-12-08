@@ -361,7 +361,8 @@ _BUTTON_TRANSLATIONS = {
     "🗑 حذف قالب": "🗑 Delete template",
     "⬅️ بازگشت به قالب": "⬅️ Back to template",
 }
- 
+
+
 def detect_language(language_code: str | None) -> str:
     return "fa" if (language_code or "").lower().startswith("fa") else "en"
 
