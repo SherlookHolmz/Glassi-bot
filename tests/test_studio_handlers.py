@@ -134,7 +134,11 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     links_message.caption_entities = []
     await studio.receive_quick_links(links_message, state)
     assert len(state.data["quick_links"]) == 2
-    assert "رنگ" in links_message.responses[-1][0]
+    assert "اسم دکمه‌ها" in links_message.responses[-1][0]
+    labels_message = FakeMessage("ورود به سایت\nعضویت در کانال")
+    await studio.receive_quick_labels(labels_message, state)
+    assert state.data["quick_labels"] == ["ورود به سایت", "عضویت در کانال"]
+    assert "رنگ" in labels_message.responses[-1][0]
 
     color_callback = FakeCallback(f"studio:quick:color:success:{draft.id}")
     await studio.quick_buttons_color(color_callback, state)
@@ -163,7 +167,9 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     plain_message.entities = []
     plain_message.caption_entities = []
     await studio.receive_quick_links(plain_message, state)
-    assert "چند دکمه" in plain_message.responses[-1][0]
+    plain_labels = FakeMessage("بازدید سایت")
+    await studio.receive_quick_labels(plain_labels, state)
+    assert "چند دکمه" in plain_labels.responses[-1][0]
 
     plain_layout = FakeCallback(f"studio:quick:layout:1:{draft.id}")
     await studio.quick_buttons_layout(plain_layout, state)
