@@ -53,7 +53,7 @@ async def _render_destinations(
     if isinstance(event, Message):
         await event.answer(
             text,
-            reply_markup=destination_list(items) if items else back_to_menu(),
+            reply_markup=destination_list(items),
             parse_mode="HTML",
         )
     elif event.message is not None:
