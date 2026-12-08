@@ -17,6 +17,7 @@ def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
         _env_file=None,
         telegram_bot_token="local-test-token",
         owner_telegram_id=101,
+        gemini_api_key="test-gemini-secret-key-value",
     )
     monkeypatch.setattr(main_module, "get_settings", lambda: settings)
 
@@ -26,7 +27,9 @@ def test_check_config_reports_only_nonsecret_metadata(monkeypatch, capsys):
     assert output["status"] == "valid"
     assert output["bot_token_configured"] is True
     assert output["owner_id_configured"] is True
+    assert output["gemini_configured"] is True
     assert "local-test-token" not in json.dumps(output)
+    assert "test-gemini-secret-key-value" not in json.dumps(output)
 
 
 @pytest.mark.asyncio
