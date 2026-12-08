@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import update
 
 from app.db.models import Raffle
-from app.services.raffles import RaffleService
+from app.services.raffles import RaffleService, WINNING_SLOT_VALUES
 from app.services.users import UserService
 
 
@@ -109,3 +109,8 @@ async def test_raffle_announces_jackpot_winner_after_deadline(database):
         raffle = await session.get(Raffle, raffle_id)
         assert raffle.status == "completed"
         assert raffle.winner_user_id == 303
+
+
+
+def test_slot_machine_matching_reel_values_are_winning():
+    assert set(WINNING_SLOT_VALUES) == {1, 22, 43, 64}
