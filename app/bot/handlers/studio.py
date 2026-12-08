@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from html import escape
 import logging
 import re
@@ -37,6 +38,7 @@ from app.db.models.message_draft import (
 from app.services.destinations import DestinationService
 from app.services.gemini import GeminiError, GeminiService
 from app.services.publishing import PublishBatchResult, PublishingService
+from app.services.scheduled_publishing import ScheduledPublishService
 from app.services.studio import DraftInfo, MessageStudioService, TemplateInfo
 from app.services.studio_validation import MediaItemSpec, ValidationError
 from app.services.users import UserIdentity
@@ -1445,6 +1447,140 @@ async def publish_menu_callback(
             reply_markup=destination_picker_keyboard(draft.id, destinations, set(), batch_token),
             parse_mode="HTML",
         )
+
+
+_SCHEDULE_DELAY_RE = re.compile(r"(\\d+)\\s*(روز|هفته|ماه|ساعت|دقیقه|ثانیه)")
+
+
+def _parse_schedule_delay(raw: str) -> int | None:
+    normalized = raw.translate(
+        str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+    )
+    matches = list(_SCHEDULE_DELAY_RE.finditer(normalized))
+    if not matches:
+        return None
+    remainder = _SCHEDULE_DELAY_RE.sub("", normalized)
+    if re.search(r"[^\\s،,;+]", remainder):
+        return None
+    factors = {
+        "ثانیه": 1,
+        "دقیقه": 60,
+        "ساعت": 3600,
+        "روز": 86400,
+        "هفته": 604800,
+        "ماه": 2592000,
+    }
+    seconds = sum(int(match.group(1)) * factors[match.group(2)] for match in matches)
+    return seconds if 0 < seconds <= 365 * 86400 else None
+
+
+@router.callback_query(F.data.startswith("studio:schedule:"))
+async def schedule_prompt_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    destination_service: DestinationService,
+    state: FSMContext,
+) -> None:
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 4 else None
+    token = parts[3] if len(parts) == 4 else ""
+    data = await state.get_data()
+    if (
+        await state.get_state() != MessageStudioStates.selecting_destinations.state
+        or draft_id is None
+        or not _HEX_TOKEN_RE.fullmatch(token)
+        or data.get("draft_id") != draft_id
+        or data.get("publish_batch_token") != token
+    ):
+        await callback.answer("مرحله زمان‌بندی منقضی یا نامعتبر است.", show_alert=True)
+        return
+    selected = data.get("selected_destinations")
+    if (
+        not isinstance(selected, list)
+        or not selected
+        or any(type(value) is not int or value <= 0 for value in selected)
+    ):
+        await callback.answer("ابتدا حداقل یک مقصد را انتخاب کن.", show_alert=True)
+        return
+    if await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    active_ids = {
+        item.id for item in await destination_service.list_destinations() if item.is_active
+    }
+    if any(value not in active_ids for value in selected):
+        await callback.answer("یکی از مقصدها غیرفعال شده؛ دوباره انتخاب کن.", show_alert=True)
+        return
+    await state.set_state(MessageStudioStates.waiting_schedule_delay)
+    await state.update_data(
+        schedule_draft_id=draft_id,
+        schedule_destination_ids=list(dict.fromkeys(selected)),
+    )
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🕒 چند وقت دیگر پیام منتشر شود؟\n\n"
+            "مثال: ۲ روز ۳ ساعت ۲۰ دقیقه\n"
+            "یا: ۱ ماه\n"
+            "می‌توانی روز، ساعت، دقیقه و ثانیه را با هم ترکیب کنی؛ "
+            "حداکثر زمان مجاز یک سال است.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_schedule_delay), F.text)
+async def receive_schedule_delay(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    scheduled_publish_service: ScheduledPublishService,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("schedule_draft_id")
+    destination_ids = data.get("schedule_destination_ids")
+    if (
+        type(draft_id) is not int
+        or draft_id <= 0
+        or not isinstance(destination_ids, list)
+        or not destination_ids
+    ):
+        await state.clear()
+        await message.answer("مرحله زمان‌بندی منقضی شده است؛ دوباره انتشار را شروع کن.")
+        return
+    delay_seconds = _parse_schedule_delay(message.text or "")
+    if delay_seconds is None:
+        await message.answer(
+            "زمان را متوجه نشدم. نمونه درست: ۲ روز ۳ ساعت ۲۰ دقیقه یا ۱ ماه.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    run_at = datetime.now(UTC) + timedelta(seconds=delay_seconds)
+    try:
+        scheduled = await scheduled_publish_service.schedule(
+            actor,
+            draft_id=draft_id,
+            destination_ids=destination_ids,
+            run_at=run_at,
+        )
+        draft = await studio_service.get_draft(actor, draft_id)
+    except ValidationError as exc:
+        await message.answer(f"❌ {escape(str(exc))}")
+        return
+    await state.set_state(MessageStudioStates.editing_hub)
+    await state.update_data(
+        draft_id=draft_id,
+        selected_destinations=[],
+        publish_batch_token=None,
+    )
+    await message.answer(
+        f"✅ پیام #{scheduled.draft_id} زمان‌بندی شد.\n"
+        f"تعداد مقصدها: {scheduled.destination_count}\n"
+        f"زمان انتشار: {run_at.strftime('%Y-%m-%d %H:%M:%S')} UTC"
+    )
+    if draft is not None:
+        await _show_editor(message, draft, state)
 
 
 @router.callback_query(F.data.startswith("studio:toggle_dest:"))
