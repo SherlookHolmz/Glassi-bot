@@ -59,16 +59,19 @@ _TRANSLATIONS = {
     "دسترسی مدیر ": "Administrator access for ",
     " غیرفعال شد.": " was deactivated.",
     "مدیر فعال با این شناسه پیدا نشد.": "No active administrator was found with this ID.",
-    "کانال": "Channel",
     "گروه/سوپرگروه": "Group/supergroup",
-    "گروه": "Group",
-    "سوپرگروه": "Supergroup",
-    "فعال": "Active",
-    "غیرفعال": "Inactive",
+    "نوع: کانال": "Type: Channel",
+    "نوع: گروه": "Type: Group",
+    "نوع: سوپرگروه": "Type: Supergroup",
+    "وضعیت: فعال": "Status: Active",
+    "وضعیت: غیرفعال": "Status: Inactive",
+    " · کانال · ": " · Channel · ",
+    " · گروه · ": " · Group · ",
+    " · سوپرگروه · ": " · Supergroup · ",
+    " · غیرفعال‌کردن": " · Deactivate",
+    " · فعال‌سازی": " · Activate",
     "بدون نام کاربری": "No username",
-    "نوع: ": "Type: ",
     "شناسه: ": "ID: ",
-    "وضعیت: ": "Status: ",
     "هنوز مقصدی ثبت نشده است. از گزینه «افزودن مقصد» استفاده کن.": "No destinations have been added yet. Use “Add destination” to get started.",
     "مقصدهای ثبت‌شده: ": "Saved destinations: ",
     "فعال: ": "Active: ",
@@ -89,7 +92,6 @@ _TRANSLATIONS = {
     "📢 انتخاب کانال": "📢 Select a channel",
     "👥 انتخاب گروه/سوپرگروه": "👥 Select a group/supergroup",
     "کانال یا گروهی را انتخاب کن": "Select a channel or group",
-    "لغو": "Cancel",
     "✨ استودیو پیام — پیش‌نویس #": "✨ Message Studio — Draft #",
     "عنوان: ": "Title: ",
     "نوع محتوا: ": "Content type: ",
@@ -218,6 +220,51 @@ _TRANSLATIONS = {
     "دسترسی شما فعال نیست.": "You do not have access.",
 }
 
+_BUTTON_TRANSLATIONS = {
+    "✨ ساخت پیام": "✨ Create message",
+    "📢 مقصدهای من": "📢 My destinations",
+    "➕ افزودن مقصد": "➕ Add destination",
+    "👥 مدیریت مدیران": "👥 Manage admins",
+    "ℹ️ راهنما": "ℹ️ Help",
+    "⬅️ منوی اصلی": "⬅️ Main menu",
+    "🌐 انتخاب زبان": "🌐 Language",
+    "🇮🇷 فارسی": "🇮🇷 Persian",
+    "🇬🇧 English": "🇬🇧 English",
+    "📢 انتخاب کانال": "📢 Select a channel",
+    "👥 انتخاب گروه/سوپرگروه": "👥 Select a group/supergroup",
+    "لغو": "Cancel",
+    "➕ پیام جدید (خالی)": "➕ New blank message",
+    "📣 قالب تبلیغاتی": "📣 Advertisement template",
+    "📢 اطلاعیه": "📢 Announcement",
+    "🔥 تخفیف": "🔥 Discount",
+    "🛍 معرفی محصول": "🛍 Product introduction",
+    "📂 قالب‌های شخصی من": "📂 My templates",
+    "✍️ متن / HTML": "✍️ Text / HTML",
+    "🔘 دکمه‌های شیشه‌ای": "🔘 Inline buttons",
+    "🖼 رسانه / آلبوم": "🖼 Media / album",
+    "👁 پیش‌نمایش": "👁 Preview",
+    "🔕 بی‌صدا: روشن": "🔕 Silent: on",
+    "🔔 بی‌صدا: خاموش": "🔔 Silent: off",
+    "🏷 تغییر عنوان": "🏷 Rename",
+    "💾 ذخیره به‌عنوان قالب": "💾 Save as template",
+    "📂 اعمال قالب شخصی": "📂 Apply a template",
+    "🚀 انتخاب مقصد و انتشار": "🚀 Select destinations & publish",
+    "🗑 بایگانی": "🗑 Archive",
+    "📚 پیش‌نویس‌ها": "📚 Drafts",
+    "➕ ورود/جایگزینی دکمه‌ها": "➕ Add / replace buttons",
+    "🧹 حذف همه دکمه‌ها": "🧹 Remove all buttons",
+    "⬅️ بازگشت به ویرایشگر": "⬅️ Back to editor",
+    "➕ افزودن عکس/ویدئو/فایل": "➕ Add photo/video/file",
+    "🧹 پاک‌کردن رسانه": "🧹 Clear media",
+    "⬅️ بازگشت به استودیو": "⬅️ Back to studio",
+    "⬅️ فهرست قالب‌ها": "⬅️ Template list",
+    "🏷 تغییر نام": "🏷 Rename",
+    "✍️ ویرایش متن": "✍️ Edit text",
+    "🔘 ویرایش دکمه‌ها": "🔘 Edit buttons",
+    "🗑 حذف قالب": "🗑 Delete template",
+    "⬅️ بازگشت به قالب": "⬅️ Back to template",
+}
+ 
 def detect_language(language_code: str | None) -> str:
     return "fa" if (language_code or "").lower().startswith("fa") else "en"
 
@@ -263,7 +310,8 @@ def _translate_markup(markup: Any) -> Any:
         for button in row:
             label = getattr(button, "text", None)
             if isinstance(label, str):
-                translated_row.append(button.model_copy(update={"text": translate_text(label)}))
+                translated = _BUTTON_TRANSLATIONS.get(label, translate_text(label))
+                translated_row.append(button.model_copy(update={"text": translated}))
             else:
                 translated_row.append(button)
         translated_rows.append(translated_row)
