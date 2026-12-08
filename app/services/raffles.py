@@ -149,15 +149,14 @@ class RaffleService:
                     ).all()
                 )
                 winner = secrets.choice(entries) if entries else None
+                winner_user_id = winner.telegram_user_id if winner is not None else None
+                winner_display_name = winner.display_name if winner is not None else None
                 raffle = await session.get(Raffle, raffle_id)
                 if raffle is not None:
                     raffle.status = "completed"
-                    if winner is not None:
-                        raffle.winner_user_id = winner.telegram_user_id
-                        raffle.winner_display_name = winner.display_name
-                participant_count = await session.scalar(
-                    select(RaffleEntry.id).where(RaffleEntry.raffle_id == raffle_id).count()
-                ) if False else len(
+                    raffle.winner_user_id = winner_user_id
+                    raffle.winner_display_name = winner_display_name
+                participant_count = len(
                     (
                         await session.scalars(
                             select(RaffleEntry.id).where(RaffleEntry.raffle_id == raffle_id)
