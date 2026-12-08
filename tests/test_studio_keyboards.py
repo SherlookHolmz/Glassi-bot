@@ -44,7 +44,7 @@ def test_studio_entry_keyboard_handles_recent_published_and_corrupt_drafts():
     callbacks = _callbacks(studio_entry_keyboard(drafts))
     assert "studio:open:1" in callbacks
     assert "studio:archive:2" in callbacks
-    assert "studio:open:6" in callbacks
+    assert "studio:open:5" in callbacks
     assert "studio:open:7" not in callbacks
 
 

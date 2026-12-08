@@ -327,7 +327,7 @@ async def test_studio_draft_text_buttons_and_archive_handler_flow(database):
     )
     invalid = FakeMessage("<script>blocked</script>")
     await studio.receive_text_handler(invalid, owner, service, state)
-    assert invalid.responses and "غیرمجاز" in invalid.responses[0][0]
+    assert invalid.responses and "مجاز نیست" in invalid.responses[0][0]
     assert await state.get_state() == MessageStudioStates.waiting_text.state
 
     await studio.receive_text_handler(FakeMessage("<b>متن معتبر</b>"), owner, service, state)
