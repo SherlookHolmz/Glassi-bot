@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import select, update
+from sqlalchemy import update
 from aiogram.enums import ChatMemberStatus, ChatType
 
 from app.services.destinations import DestinationService
