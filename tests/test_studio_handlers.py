@@ -556,3 +556,34 @@ async def test_studio_media_template_and_preview_handler_flows(database):
         FakeCallback(f"studio:tpl_del:{template_id}"), owner, service, state
     )
     assert await service.get_template(owner, template_id) is None
+
+
+@pytest.mark.asyncio
+async def test_message_editor_groups_content_and_advanced_options(database):
+    owner = await UserService(database.sessions, owner_telegram_id=101).ensure_owner()
+    service = MessageStudioService(database.sessions)
+    draft = await service.create_draft(owner, title="Guided editor")
+
+    content_callback = FakeCallback(f"studio:content:{draft.id}")
+    await studio.open_content_menu_callback(content_callback, owner, service)
+    content_markup = content_callback.message.edits[-1][1]["reply_markup"]
+    content_callbacks = {
+        button.callback_data
+        for row in content_markup.inline_keyboard
+        for button in row
+    }
+    assert f"studio:edit_text:{draft.id}" in content_callbacks
+    assert f"studio:media:{draft.id}" in content_callbacks
+    assert f"studio:buttons:{draft.id}" in content_callbacks
+
+    options_callback = FakeCallback(f"studio:options:{draft.id}")
+    await studio.open_options_menu_callback(options_callback, owner, service)
+    options_markup = options_callback.message.edits[-1][1]["reply_markup"]
+    options_callbacks = {
+        button.callback_data
+        for row in options_markup.inline_keyboard
+        for button in row
+    }
+    assert f"studio:rename:{draft.id}" in options_callbacks
+    assert f"studio:tpl_save:{draft.id}" in options_callbacks
+    assert f"studio:archive:{draft.id}" in options_callbacks
