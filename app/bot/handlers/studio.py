@@ -475,7 +475,47 @@ async def receive_quick_links(
     if len(links) > 20:
         await message.answer("در هر نوبت حداکثر ۲۰ لینک بفرست.")
         return
-    await state.update_data(quick_links=links)
+    await state.update_data(quick_links=links, quick_labels=[])
+    await state.set_state(MessageStudioStates.waiting_quick_labels)
+    await message.answer(
+        f"✅ {len(links)} لینک پیدا شد. حالا اسم دکمه‌ها را به همان ترتیب بفرست؛ "
+        "هر اسم در یک خط.\n\n"
+        "مثلاً اگر دو لینک فرستادی:\n"
+        "ورود به سایت\n"
+        "عضویت در کانال\n\n"
+        "اسم‌ها دقیقاً به همان ترتیب به لینک‌ها وصل می‌شوند.",
+        reply_markup=cancel_step_keyboard(draft_id),
+    )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_quick_labels), F.text)
+async def receive_quick_labels(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    links = data.get("quick_links")
+    if (
+        type(draft_id) is not int
+        or draft_id <= 0
+        or not isinstance(links, list)
+        or not links
+    ):
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ دوباره از استودیو شروع کن.")
+        return
+    labels = [line.strip() for line in (message.text or "").splitlines() if line.strip()]
+    if len(labels) != len(links):
+        await message.answer(
+            f"برای {len(links)} لینک، دقیقاً {len(links)} اسم جداگانه بفرست؛ هر اسم در یک خط.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    if any(len(label) > 64 for label in labels):
+        await message.answer(
+            "اسم هر دکمه باید حداکثر ۶۴ کاراکتر باشد. دوباره اسم‌ها را بفرست.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    await state.update_data(quick_labels=labels)
     if data.get("quick_mode") == "colored":
         await message.answer(
             "🎨 رنگ دکمه‌ها را انتخاب کن:",
@@ -483,7 +523,7 @@ async def receive_quick_links(
         )
     else:
         await message.answer(
-            f"✅ {len(links)} لینک پیدا شد. چند دکمه در هر ردیف باشد؟",
+            f"✅ اسم {len(labels)} دکمه ثبت شد. چند دکمه در هر ردیف باشد؟",
             reply_markup=quick_layout_keyboard(draft_id),
         )
 
@@ -534,7 +574,10 @@ async def quick_buttons_layout(
         return
     await state.update_data(quick_per_row=per_row)
     color = data.get("quick_color", "none")
-    labels = [_quick_button_label(url, index) for index, url in enumerate(links)]
+    labels = data.get("quick_labels")
+    if not isinstance(labels, list) or len(labels) != len(links):
+        await callback.answer("اسم دکمه‌ها ثبت نشده است؛ ساخت دکمه را دوباره شروع کن.", show_alert=True)
+        return
     rows = [labels[i : i + per_row] for i in range(0, len(labels), per_row)]
     preview = "\n".join("  |  ".join(row) for row in rows)
     color_label = {"primary": "آبی", "success": "سبز", "danger": "قرمز", "none": "بدون رنگ"}[color]
@@ -579,13 +622,16 @@ async def quick_buttons_confirm(
         return
     per_row = data.get("quick_per_row", 1)
     color = data.get("quick_color", "none")
+    labels = data.get("quick_labels")
+    if not isinstance(labels, list) or len(labels) != len(links):
+        await callback.answer("اسم دکمه‌ها ثبت نشده است؛ دوباره شروع کن.", show_alert=True)
+        return
     if type(per_row) is not int or per_row not in {1, 2, 3, 4}:
         await callback.answer("چیدمان ذخیره‌شده نامعتبر است.", show_alert=True)
         return
     lines = []
     color_alias = {"primary": "blue", "success": "green", "danger": "red"}
-    for index, url in enumerate(links):
-        label = _quick_button_label(url, index)
+    for label, url in zip(labels, links, strict=True):
         if color == "none":
             lines.append(f"{label} | url | {url}")
         else:
@@ -603,7 +649,7 @@ async def quick_buttons_confirm(
         await callback.answer(str(exc), show_alert=True)
         return
     await callback.answer("دکمه‌ها ذخیره شدند.")
-    await state.update_data(quick_links=[], quick_mode=None)
+    await state.update_data(quick_links=[], quick_labels=[], quick_mode=None)
     await _show_editor(callback, updated, state)
 
 
