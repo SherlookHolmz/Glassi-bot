@@ -19,13 +19,14 @@ from app.services.users import UserService
 logger = logging.getLogger(__name__)
 
 
-async def scheduled_publish_worker(bot: Bot, service) -> None:
-    """Poll the durable queue; the database, not this loop, owns scheduled state."""
+async def scheduled_publish_worker(bot: Bot, service, raffle_service) -> None:
+    """Poll durable queues; the database, not this loop, owns scheduled state."""
     while True:
         try:
             await service.process_due(bot)
+            await raffle_service.process_due(bot)
         except Exception:
-            logger.exception("Scheduled publishing worker iteration failed")
+            logger.exception("Background publishing/raffle worker iteration failed")
         await asyncio.sleep(1)
 
 
@@ -75,7 +76,11 @@ async def run_application(settings: Settings) -> None:
         bot = Bot(token=settings.telegram_bot_token.get_secret_value())  # type: ignore[union-attr]
         bot.session.middleware(I18nRequestMiddleware())
         scheduled_task = asyncio.create_task(
-            scheduled_publish_worker(bot, dispatcher["scheduled_publish_service"]),
+            scheduled_publish_worker(
+                bot,
+                dispatcher["scheduled_publish_service"],
+                dispatcher["raffle_service"],
+            ),
             name="glassi-scheduled-publishing",
         )
 
