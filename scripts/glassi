@@ -84,6 +84,7 @@ update_glassi() {
   fi
 
   systemctl stop "$SERVICE"
+  trap 'systemctl start "$SERVICE" >/dev/null 2>&1 || true' ERR
   git -C "$INSTALL_DIR" fetch origin "$BRANCH"
   git -C "$INSTALL_DIR" checkout -B "$BRANCH" FETCH_HEAD
   chown -R root:root "$INSTALL_DIR"
@@ -123,6 +124,7 @@ PY
   ' _ "$ENV_FILE" "$INSTALL_DIR"
 
   systemctl start "$SERVICE"
+  trap - ERR
   sleep 4
   if ! systemctl is-active --quiet "$SERVICE"; then
     systemctl --no-pager -l status "$SERVICE" || true
