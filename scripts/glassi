@@ -15,18 +15,18 @@ if [[ $EUID -ne 0 ]]; then
   exec sudo -E bash "$0" "$@"
 fi
 
-fail() { printf '\n[خطا] %s\n' "$*" >&2; return 1; }
-pause() { read -r -p $'\nبرای بازگشت Enter بزنید...'; }
+fail() { printf '\n[ERROR] %s\n' "$*" >&2; return 1; }
+pause() { read -r -p $'\nPress Enter to return...'; }
 confirm() {
   local answer
   read -r -p "$1 [y/N]: " answer
   [[ "$answer" == "y" || "$answer" == "Y" ]]
 }
 require_install() {
-  [[ -d "$INSTALL_DIR/.git" ]] || { fail "نصب Git در $INSTALL_DIR پیدا نشد."; return 1; }
-  [[ -f "$SERVICE_FILE" ]] || { fail "سرویس Glassi پیدا نشد."; return 1; }
+  [[ -d "$INSTALL_DIR/.git" ]] || { fail "Git installation not found at $INSTALL_DIR."; return 1; }
+  [[ -f "$SERVICE_FILE" ]] || { fail "Glassi service file not found."; return 1; }
   grep -qF "WorkingDirectory=$INSTALL_DIR" "$SERVICE_FILE" || {
-    fail "سرویس موجود متعلق به این نصب شناخته‌شده نیست؛ برای امنیت متوقف شد."
+    fail "The existing service does not match this installation; stopped for safety."
     return 1
   }
 }
@@ -50,17 +50,17 @@ make_backup() {
     -C / "$DATA_DIR" || rc=$?
   chmod 0600 "$dest" 2>/dev/null || true
   if (( was_active )); then systemctl start "$SERVICE" || rc=$?; fi
-  (( rc == 0 )) || { fail "تهیه بکاپ ناموفق بود."; return "$rc"; }
-  printf '\nنسخه پشتیبان ساخته شد: %s\n' "$dest"
+  (( rc == 0 )) || { fail "Backup creation failed."; return "$rc"; }
+  printf '\nBackup created: %s\n' "$dest"
 }
 
 show_status() {
   systemctl status "$SERVICE" --no-pager -l || true
-  printf '\nنسخه نصب‌شده: '
+  printf '\nInstalled version: '
   git -C "$INSTALL_DIR" log -1 --format='%h %s' 2>/dev/null || true
-  printf '\nشاخه: '
+  printf '\nBranch: '
   git -C "$INSTALL_DIR" branch --show-current 2>/dev/null || true
-  printf '\nتغییرات محلی:\n'
+  printf '\nLocal changes:\n'
   git -C "$INSTALL_DIR" status --short 2>/dev/null || true
 }
 
@@ -70,9 +70,9 @@ update_glassi() {
   old_commit="$(git -C "$INSTALL_DIR" rev-parse HEAD)"
   old_branch="$(git -C "$INSTALL_DIR" branch --show-current)"
 
-  echo "این عملیات از کد، تنظیمات و داده‌ها بکاپ می‌گیرد."
-  echo "اگر تغییر محلی وجود داشته باشد، آن را در Git stash نگه می‌دارد؛ حذف نمی‌کند."
-  confirm "ادامه به‌روزرسانی؟" || return 0
+  echo "This operation backs up the application, configuration, and data."
+  echo "Any local changes will be preserved in Git stash; they will not be deleted."
+  confirm "Continue with the update?" || return 0
 
   make_backup
   git -C "$INSTALL_DIR" branch "backup-before-update-$(timestamp)" "$old_commit"
@@ -80,7 +80,7 @@ update_glassi() {
   if [[ -n "$(git -C "$INSTALL_DIR" status --porcelain)" ]]; then
     git -C "$INSTALL_DIR" stash push --include-untracked -m "glassi-preserved-before-update-$(timestamp)"
     stash_name="$(git -C "$INSTALL_DIR" stash list -1 --format='%gd %s')"
-    echo "تغییرات محلی محفوظ شد: $stash_name"
+    echo "Local changes preserved: $stash_name"
   fi
 
   systemctl stop "$SERVICE"
@@ -113,7 +113,7 @@ finally:
 PY
     chown "$SERVICE_USER:$SERVICE_USER" "$db_backup"
     chmod 0600 "$db_backup"
-    echo "بکاپ دیتابیس: $db_backup"
+    echo "Database backup: $db_backup"
   fi
 
   runuser -u "$SERVICE_USER" -- bash -c '
@@ -129,25 +129,25 @@ PY
   sleep 4
   if ! systemctl is-active --quiet "$SERVICE"; then
     systemctl --no-pager -l status "$SERVICE" || true
-    echo "به‌روزرسانی انجام شد اما سرویس فعال نیست. بکاپ و شاخه پشتیبان حفظ شده‌اند."
+    echo "The update completed, but the service is not active. Backups and the recovery branch have been preserved."
     return 1
   fi
 
-  echo "به‌روزرسانی موفق بود."
-  echo "نسخه قبلی: $old_commit ($old_branch)"
-  [[ -n "$stash_name" ]] && echo "تغییرات محلی در stash باقی مانده‌اند: $stash_name"
+  echo "Update completed successfully."
+  echo "Previous version: $old_commit ($old_branch)"
+  [[ -n "$stash_name" ]] && echo "Local changes remain in stash: $stash_name"
 }
 
 edit_config() {
-  [[ -f "$ENV_FILE" ]] || { fail "فایل تنظیمات پیدا نشد: $ENV_FILE"; return 1; }
+  [[ -f "$ENV_FILE" ]] || { fail "Configuration file not found: $ENV_FILE"; return 1; }
   local editor="${VISUAL:-${EDITOR:-nano}}"
   command -v "${editor%% *}" >/dev/null 2>&1 || editor="vi"
   cp -a "$ENV_FILE" "$ENV_FILE.backup-$(timestamp)"
   "$editor" "$ENV_FILE"
   chmod 0640 "$ENV_FILE"
   chown root:"$SERVICE_USER" "$ENV_FILE"
-  echo "تنظیمات ذخیره شد. مقادیر محرمانه را در خروجی ترمینال منتشر نکن."
-  if confirm "بررسی تنظیمات و راه‌اندازی مجدد ربات؟"; then
+  echo "Configuration saved. Do not share secrets in terminal output."
+  if confirm "Validate configuration and restart the bot?"; then
     runuser -u "$SERVICE_USER" -- bash -c '
       set -a; . "$1"; set +a
       cd "$2"
@@ -160,17 +160,17 @@ edit_config() {
 
 uninstall_glassi() {
   require_install || return 1
-  echo "این کار سرویس و پوشه‌های اختصاصی Glassi را حذف می‌کند."
-  echo "قبل از حذف، یک بکاپ کامل در $BACKUP_ROOT ساخته می‌شود."
-  confirm "آیا مطمئنی؟" || return 0
-  read -r -p "برای تأیید نهایی دقیقاً DELETE GLASSI را بنویس: " final
-  [[ "$final" == "DELETE GLASSI" ]] || { echo "لغو شد."; return 0; }
+  echo "This will remove the service and Glassi-specific directories."
+  echo "A full backup will be created in $BACKUP_ROOT before removal."
+  confirm "Are you sure?" || return 0
+  read -r -p "Type DELETE GLASSI exactly to confirm removal: " final
+  [[ "$final" == "DELETE GLASSI" ]] || { echo "Cancelled."; return 0; }
   make_backup
   systemctl disable --now "$SERVICE" 2>/dev/null || true
   rm -f "$SERVICE_FILE" /usr/local/bin/glassi
   systemctl daemon-reload
   rm -rf -- "$INSTALL_DIR" "$DATA_DIR" "$CONFIG_DIR"
-  echo "Glassi حذف شد. بکاپ‌ها در $BACKUP_ROOT باقی مانده‌اند."
+  echo "Glassi has been removed. Backups remain in $BACKUP_ROOT."
 }
 
 while true; do
@@ -179,30 +179,30 @@ while true; do
 ╔══════════════════════════════════════╗
 ║          GLASSI BOT MANAGER          ║
 ╠══════════════════════════════════════╣
-║  1) وضعیت و نسخه نصب‌شده             ║
-║  2) به‌روزرسانی از GitHub             ║
-║  3) ویرایش تنظیمات ربات               ║
-║  4) راه‌اندازی مجدد                  ║
-║  5) روشن‌کردن سرویس                  ║
-║  6) خاموش‌کردن سرویس                 ║
-║  7) مشاهده گزارش زنده                ║
-║  8) تهیه نسخه پشتیبان                ║
-║  9) حذف کامل Glassi                   ║
-║  0) خروج                              ║
+║  1) Status and installed version     ║
+║  2) Update from GitHub               ║
+║  3) Edit bot configuration           ║
+║  4) Restart service                  ║
+║  5) Start service                    ║
+║  6) Stop service                     ║
+║  7) View live logs                   ║
+║  8) Create backup                    ║
+║  9) Uninstall Glassi                 ║
+║  0) Exit                             ║
 ╚══════════════════════════════════════╝
 MENU
-  read -r -p "شماره عملیات: " choice
+  read -r -p "Select an option: " choice
   case "$choice" in
     1) require_install && show_status; pause ;;
     2) update_glassi; pause ;;
     3) require_install && edit_config; pause ;;
     4) require_install && systemctl restart "$SERVICE" && systemctl --no-pager -l status "$SERVICE" || true; pause ;;
     5) require_install && systemctl start "$SERVICE" && systemctl --no-pager -l status "$SERVICE" || true; pause ;;
-    6) require_install && confirm "سرویس متوقف شود؟" && systemctl stop "$SERVICE" || true; pause ;;
+    6) require_install && confirm "Stop the service?" && systemctl stop "$SERVICE" || true; pause ;;
     7) require_install && journalctl -u "$SERVICE" -f; pause ;;
     8) require_install && make_backup; pause ;;
     9) uninstall_glassi; pause ;;
     0) exit 0 ;;
-    *) echo "انتخاب نامعتبر است."; pause ;;
+    *) echo "Invalid option."; pause ;;
   esac
 done
