@@ -1,6 +1,6 @@
 from aiogram import Dispatcher
 
-from app.bot.handlers import admins, destinations, membership, raffles, start, studio
+from app.bot.handlers import admins, ai_assistant, destinations, membership, raffles, start, studio
 from app.bot.handlers.errors import unhandled_update_error
 from app.bot.isolation import BoundedEventIsolation
 from app.bot.middlewares.authorization import AuthorizationMiddleware
@@ -49,7 +49,7 @@ def build_dispatcher(
 
     dispatcher.include_routers(
         raffles.router,
-        start.router,
+        start.router,\n        ai_assistant.router,
         admins.router,
         studio.router,
         destinations.router,
