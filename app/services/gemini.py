@@ -39,8 +39,10 @@ class GeminiService:
                 "کلید Gemini تنظیم نشده است. نصب‌کننده را دوباره اجرا کن یا "
                 "GEMINI_API_KEY را در تنظیمات سرور قرار بده."
             )
-        if not prompt.strip() or len(prompt) > 12000:
-            raise GeminiError("دستور باید بین ۱ تا ۱۲۰۰۰ کاراکتر باشد.")
+        if not prompt.strip():
+            raise GeminiError("متن درخواست خالی است.")
+        # Do not impose an application-specific prompt length cap. The API/model
+        # remains responsible for enforcing its own supported input limits.
         payload = {"model": model, "input": prompt.strip(), "store": False}
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0)) as client:
@@ -85,18 +87,14 @@ class GeminiService:
         return parts
 
     async def generate_text(self, instruction: str, *, existing_text: str | None = None) -> str:
+        # Pass the user's request through without the old Telegram-copywriting-only
+        # system instruction, so the same endpoint can answer general questions.
         context = (
             f"متن فعلی پیش‌نویس:\n{existing_text}\n\n"
             if existing_text and existing_text.strip()
             else ""
         )
-        prompt = (
-            "تو دستیار تولید محتوای فارسی برای کانال تلگرام هستی. "
-            "بر اساس دستور کاربر، متن نهایی پیام را بنویس یا متن موجود را اصلاح کن. "
-            "فقط متن نهایی را برگردان؛ توضیح اضافه، Markdown code fence یا مقدمه نده. "
-            "اگر کاربر زبان دیگری خواست، همان زبان را استفاده کن.\n\n"
-            f"{context}دستور کاربر:\n{instruction}"
-        )
+        prompt = f"{context}{instruction.strip()}"
         result = await self._generate(self.TEXT_MODEL, prompt)
         text = "\n".join(
             part["text"]
