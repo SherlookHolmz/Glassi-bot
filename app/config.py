@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     telegram_bot_token: SecretStr | None = None
     fernet_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
     owner_telegram_id: int | None = Field(default=None, gt=0, le=4_503_599_627_370_495)
     database_url: str = "sqlite+aiosqlite:///./data/glassi.db"
 
@@ -77,6 +78,10 @@ class Settings(BaseSettings):
     @property
     def has_owner_id(self) -> bool:
         return self.owner_telegram_id is not None
+
+    @property
+    def has_gemini_api_key(self) -> bool:
+        return bool(self.gemini_api_key and self.gemini_api_key.get_secret_value().strip())
 
 
 @lru_cache(maxsize=1)

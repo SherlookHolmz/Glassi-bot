@@ -13,6 +13,7 @@ def test_defaults_are_lightweight_and_bot_only():
     assert settings.database_url.startswith("sqlite+aiosqlite:///")
     assert settings.has_bot_token is False
     assert settings.has_owner_id is False
+    assert settings.has_gemini_api_key is False
 
 
 def test_rejects_unsupported_sync_database_driver():

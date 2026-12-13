@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "phase-0/**", "phase-1/**"]
+    branches: [main, "phase-0/**", "phase-1/**", "feature/**"]
   pull_request:
   workflow_dispatch:
 
@@ -29,10 +29,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Validate guided installer syntax
+      - name: Validate installer and server manager syntax
         run: |
-          bash -n install.sh
-          shellcheck --severity=warning install.sh
+          bash -n install.sh scripts/glassi
+          shellcheck --severity=warning install.sh scripts/glassi
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

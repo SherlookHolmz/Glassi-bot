@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from html import escape
 import logging
 import re
@@ -10,7 +11,7 @@ from aiogram import F, Router
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import BufferedInputFile, CallbackQuery, Message
 
 from app.bot.keyboards.studio import (
     buttons_manager_keyboard,
@@ -35,7 +36,9 @@ from app.db.models.message_draft import (
     TemplateKind,
 )
 from app.services.destinations import DestinationService
+from app.services.gemini import GeminiError, GeminiService
 from app.services.publishing import PublishBatchResult, PublishingService
+from app.services.scheduled_publishing import ScheduledPublishService
 from app.services.studio import DraftInfo, MessageStudioService, TemplateInfo
 from app.services.studio_validation import MediaItemSpec, ValidationError
 from app.services.users import UserIdentity
@@ -74,6 +77,7 @@ def _template_summary(tpl: TemplateInfo) -> str:
         f"<b>📄 قالب شخصی #{tpl.id}</b>\n"
         f"عنوان: <code>{escape(tpl.title)}</code>\n"
         f"دکمه‌ها: {btn_count} در {len(tpl.buttons)} ردیف\n"
+        f"رسانه‌ها: {len(tpl.media)}\n"
         f"متن:\n<code>{preview}</code>"
     )
 
@@ -288,6 +292,129 @@ async def archive_draft_callback(
     await _render_entry(callback, actor, studio_service)
 
 
+@router.callback_query(F.data.startswith("studio:ai:text:"))
+async def prompt_ai_text_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").rsplit(":", 1)[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    if not gemini_service.is_configured:
+        await callback.answer("کلید Gemini روی سرور تنظیم نشده است.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_ai_text_prompt)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "✨ بگو چه متنی می‌خواهی بسازم یا متن فعلی را چطور تغییر بدهم.\n"
+            "اگر پیش‌نویس متن داشته باشد، هوش مصنوعی آن را هم در نظر می‌گیرد.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_ai_text_prompt), F.text)
+async def receive_ai_text_prompt(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    draft = await studio_service.get_draft(actor, draft_id)
+    if draft is None:
+        await state.clear()
+        await message.answer("پیش‌نویس پیدا نشد.")
+        return
+    await message.answer("⏳ هوش مصنوعی در حال نوشتن متن است...")
+    try:
+        generated = await gemini_service.generate_text(
+            message.text or "",
+            existing_text=draft.text_html,
+        )
+        updated = await studio_service.set_text(actor, draft_id, escape(generated))
+    except (GeminiError, ValidationError) as exc:
+        await message.answer(f"❌ {escape(str(exc))}")
+        return
+    await message.answer("✅ متن ساخته شد و در پیش‌نویس ذخیره شد.")
+    await _show_editor(message, updated, state)
+
+
+@router.callback_query(F.data.startswith("studio:ai:image:"))
+async def prompt_ai_image_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    draft_id = _parse_positive_int((callback.data or "").rsplit(":", 1)[-1])
+    if draft_id is None or await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    if not gemini_service.is_configured:
+        await callback.answer("کلید Gemini روی سرور تنظیم نشده است.", show_alert=True)
+        return
+    await callback.answer()
+    await state.set_state(MessageStudioStates.waiting_ai_image_prompt)
+    await state.update_data(draft_id=draft_id)
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🎨 عکس موردنظرت را با جزئیات توصیف کن. تصویر ساخته‌شده به همین پیش‌نویس اضافه می‌شود.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_ai_image_prompt), F.text)
+async def receive_ai_image_prompt(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    gemini_service: GeminiService,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    if type(draft_id) is not int or draft_id <= 0:
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ از /studio دوباره شروع کن.")
+        return
+    if await studio_service.get_draft(actor, draft_id) is None:
+        await state.clear()
+        await message.answer("پیش‌نویس پیدا نشد.")
+        return
+    await message.answer("⏳ در حال ساخت تصویر با Gemini؛ ممکن است کمی طول بکشد...")
+    try:
+        generated = await gemini_service.generate_image(message.text or "")
+        uploaded = await message.bot.send_photo(
+            chat_id=message.chat.id,
+            photo=BufferedInputFile(generated.data, filename="glassi-ai-image.png"),
+            caption="تصویر ساخته‌شده؛ در حال ذخیره در پیش‌نویس...",
+        )
+        photo = uploaded.photo[-1]
+        updated = await studio_service.add_media_item(
+            actor,
+            draft_id,
+            MediaItemSpec("photo", photo.file_id, photo.file_unique_id),
+        )
+    except (GeminiError, ValidationError, TelegramAPIError) as exc:
+        await message.answer(f"❌ {escape(str(exc))[:500]}")
+        return
+    await message.answer("✅ تصویر به پیش‌نویس اضافه شد.")
+    await _show_editor(message, updated, state)
+
+
 @router.callback_query(F.data.startswith("studio:content:"))
 async def open_content_menu_callback(
     callback: CallbackQuery,
@@ -475,7 +602,42 @@ async def receive_quick_links(
     if len(links) > 20:
         await message.answer("در هر نوبت حداکثر ۲۰ لینک بفرست.")
         return
-    await state.update_data(quick_links=links)
+    await state.update_data(quick_links=links, quick_labels=[])
+    await state.set_state(MessageStudioStates.waiting_quick_labels)
+    await message.answer(
+        f"✅ {len(links)} لینک پیدا شد. حالا اسم دکمه‌ها را به همان ترتیب بفرست؛ "
+        "هر اسم در یک خط.\n\n"
+        "مثلاً اگر دو لینک فرستادی:\n"
+        "ورود به سایت\n"
+        "عضویت در کانال\n\n"
+        "اسم‌ها دقیقاً به همان ترتیب به لینک‌ها وصل می‌شوند.",
+        reply_markup=cancel_step_keyboard(draft_id),
+    )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_quick_labels), F.text)
+async def receive_quick_labels(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    draft_id = data.get("draft_id")
+    links = data.get("quick_links")
+    if type(draft_id) is not int or draft_id <= 0 or not isinstance(links, list) or not links:
+        await state.clear()
+        await message.answer("این مرحله منقضی شده است؛ دوباره از استودیو شروع کن.")
+        return
+    labels = [line.strip() for line in (message.text or "").splitlines() if line.strip()]
+    if len(labels) != len(links):
+        await message.answer(
+            f"برای {len(links)} لینک، دقیقاً {len(links)} اسم جداگانه بفرست؛ هر اسم در یک خط.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    if any(len(label) > 64 for label in labels):
+        await message.answer(
+            "اسم هر دکمه باید حداکثر ۶۴ کاراکتر باشد. دوباره اسم‌ها را بفرست.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    await state.update_data(quick_labels=labels)
     if data.get("quick_mode") == "colored":
         await message.answer(
             "🎨 رنگ دکمه‌ها را انتخاب کن:",
@@ -483,7 +645,7 @@ async def receive_quick_links(
         )
     else:
         await message.answer(
-            f"✅ {len(links)} لینک پیدا شد. چند دکمه در هر ردیف باشد؟",
+            f"✅ اسم {len(labels)} دکمه ثبت شد. چند دکمه در هر ردیف باشد؟",
             reply_markup=quick_layout_keyboard(draft_id),
         )
 
@@ -534,7 +696,13 @@ async def quick_buttons_layout(
         return
     await state.update_data(quick_per_row=per_row)
     color = data.get("quick_color", "none")
-    labels = [_quick_button_label(url, index) for index, url in enumerate(links)]
+    labels = data.get("quick_labels")
+    if not isinstance(labels, list) or len(labels) != len(links):
+        await callback.answer(
+            "اسم دکمه‌ها ثبت نشده است؛ ساخت دکمه را دوباره شروع کن.",
+            show_alert=True,
+        )
+        return
     rows = [labels[i : i + per_row] for i in range(0, len(labels), per_row)]
     preview = "\n".join("  |  ".join(row) for row in rows)
     color_label = {"primary": "آبی", "success": "سبز", "danger": "قرمز", "none": "بدون رنگ"}[color]
@@ -545,7 +713,7 @@ async def quick_buttons_layout(
             f"تعداد: {len(links)}\nرنگ: {color_label}\n"
             f"چیدمان: {per_row} دکمه در هر ردیف\n\n"
             f"<code>{escape(preview)}</code>\n\n"
-            "عنوان هر دکمه به‌صورت خودکار از دامنه لینک ساخته شده است. "
+            "عنوان‌ها همان اسم‌هایی هستند که وارد کردی. "
             "با تأیید، دکمه‌های فعلی این پیش‌نویس جایگزین می‌شوند.",
             reply_markup=quick_confirm_keyboard(
                 draft_id,
@@ -579,13 +747,19 @@ async def quick_buttons_confirm(
         return
     per_row = data.get("quick_per_row", 1)
     color = data.get("quick_color", "none")
+    labels = data.get("quick_labels")
+    if not isinstance(labels, list) or len(labels) != len(links):
+        await callback.answer(
+            "اسم دکمه‌ها ثبت نشده است؛ دوباره شروع کن.",
+            show_alert=True,
+        )
+        return
     if type(per_row) is not int or per_row not in {1, 2, 3, 4}:
         await callback.answer("چیدمان ذخیره‌شده نامعتبر است.", show_alert=True)
         return
     lines = []
     color_alias = {"primary": "blue", "success": "green", "danger": "red"}
-    for index, url in enumerate(links):
-        label = _quick_button_label(url, index)
+    for label, url in zip(labels, links, strict=True):
         if color == "none":
             lines.append(f"{label} | url | {url}")
         else:
@@ -603,7 +777,7 @@ async def quick_buttons_confirm(
         await callback.answer(str(exc), show_alert=True)
         return
     await callback.answer("دکمه‌ها ذخیره شدند.")
-    await state.update_data(quick_links=[], quick_mode=None)
+    await state.update_data(quick_links=[], quick_labels=[], quick_mode=None)
     await _show_editor(callback, updated, state)
 
 
@@ -1269,6 +1443,138 @@ async def publish_menu_callback(
             reply_markup=destination_picker_keyboard(draft.id, destinations, set(), batch_token),
             parse_mode="HTML",
         )
+
+
+_SCHEDULE_DELAY_RE = re.compile(r"(\d+)\s*(روز|هفته|ماه|ساعت|دقیقه|ثانیه)")
+
+
+def _parse_schedule_delay(raw: str) -> int | None:
+    normalized = raw.translate(str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789"))
+    matches = list(_SCHEDULE_DELAY_RE.finditer(normalized))
+    if not matches:
+        return None
+    remainder = _SCHEDULE_DELAY_RE.sub("", normalized)
+    if re.search(r"[^\s،,;+و]", remainder):
+        return None
+    factors = {
+        "ثانیه": 1,
+        "دقیقه": 60,
+        "ساعت": 3600,
+        "روز": 86400,
+        "هفته": 604800,
+        "ماه": 2592000,
+    }
+    seconds = sum(int(match.group(1)) * factors[match.group(2)] for match in matches)
+    return seconds if 0 < seconds <= 365 * 86400 else None
+
+
+@router.callback_query(F.data.startswith("studio:schedule:"))
+async def schedule_prompt_callback(
+    callback: CallbackQuery,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    destination_service: DestinationService,
+    state: FSMContext,
+) -> None:
+    parts = (callback.data or "").split(":")
+    draft_id = _parse_positive_int(parts[2]) if len(parts) == 4 else None
+    token = parts[3] if len(parts) == 4 else ""
+    data = await state.get_data()
+    if (
+        await state.get_state() != MessageStudioStates.selecting_destinations.state
+        or draft_id is None
+        or not _HEX_TOKEN_RE.fullmatch(token)
+        or data.get("draft_id") != draft_id
+        or data.get("publish_batch_token") != token
+    ):
+        await callback.answer("مرحله زمان‌بندی منقضی یا نامعتبر است.", show_alert=True)
+        return
+    selected = data.get("selected_destinations")
+    if (
+        not isinstance(selected, list)
+        or not selected
+        or any(type(value) is not int or value <= 0 for value in selected)
+    ):
+        await callback.answer("ابتدا حداقل یک مقصد را انتخاب کن.", show_alert=True)
+        return
+    if await studio_service.get_draft(actor, draft_id) is None:
+        await callback.answer("پیش‌نویس پیدا نشد.", show_alert=True)
+        return
+    active_ids = {
+        item.id for item in await destination_service.list_destinations() if item.is_active
+    }
+    if any(value not in active_ids for value in selected):
+        await callback.answer("یکی از مقصدها غیرفعال شده؛ دوباره انتخاب کن.", show_alert=True)
+        return
+    await state.set_state(MessageStudioStates.waiting_schedule_delay)
+    await state.update_data(
+        schedule_draft_id=draft_id,
+        schedule_destination_ids=list(dict.fromkeys(selected)),
+    )
+    await callback.answer()
+    if callback.message is not None:
+        await callback.message.edit_text(
+            "🕒 چند وقت دیگر پیام منتشر شود؟\n\n"
+            "مثال: ۲ روز ۳ ساعت ۲۰ دقیقه\n"
+            "یا: ۱ ماه\n"
+            "می‌توانی روز، ساعت، دقیقه و ثانیه را با هم ترکیب کنی؛ "
+            "حداکثر زمان مجاز یک سال است.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+
+
+@router.message(StateFilter(MessageStudioStates.waiting_schedule_delay), F.text)
+async def receive_schedule_delay(
+    message: Message,
+    actor: UserIdentity,
+    studio_service: MessageStudioService,
+    scheduled_publish_service: ScheduledPublishService,
+    state: FSMContext,
+) -> None:
+    data = await state.get_data()
+    draft_id = data.get("schedule_draft_id")
+    destination_ids = data.get("schedule_destination_ids")
+    if (
+        type(draft_id) is not int
+        or draft_id <= 0
+        or not isinstance(destination_ids, list)
+        or not destination_ids
+    ):
+        await state.clear()
+        await message.answer("مرحله زمان‌بندی منقضی شده است؛ دوباره انتشار را شروع کن.")
+        return
+    delay_seconds = _parse_schedule_delay(message.text or "")
+    if delay_seconds is None:
+        await message.answer(
+            "زمان را متوجه نشدم. نمونه درست: ۲ روز ۳ ساعت ۲۰ دقیقه یا ۱ ماه.",
+            reply_markup=cancel_step_keyboard(draft_id),
+        )
+        return
+    run_at = datetime.now(UTC) + timedelta(seconds=delay_seconds)
+    try:
+        scheduled = await scheduled_publish_service.schedule(
+            actor,
+            draft_id=draft_id,
+            destination_ids=destination_ids,
+            run_at=run_at,
+        )
+        draft = await studio_service.get_draft(actor, draft_id)
+    except ValidationError as exc:
+        await message.answer(f"❌ {escape(str(exc))}")
+        return
+    await state.set_state(MessageStudioStates.editing_hub)
+    await state.update_data(
+        draft_id=draft_id,
+        selected_destinations=[],
+        publish_batch_token=None,
+    )
+    await message.answer(
+        f"✅ پیام #{scheduled.draft_id} زمان‌بندی شد.\n"
+        f"تعداد مقصدها: {scheduled.destination_count}\n"
+        f"زمان انتشار: {run_at.strftime('%Y-%m-%d %H:%M:%S')} UTC"
+    )
+    if draft is not None:
+        await _show_editor(message, draft, state)
 
 
 @router.callback_query(F.data.startswith("studio:toggle_dest:"))

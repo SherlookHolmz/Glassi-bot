@@ -5,7 +5,7 @@ set -Eeuo pipefail
 # No web-server, firewall, inbound-port, or third-party database changes.
 
 readonly REPO_URL="https://github.com/SherlookHolmz/Glassi-bot.git"
-readonly BRANCH="release/easy-installer-v3"
+readonly BRANCH="feature/giveaways-scheduler-gemini"
 readonly INSTALL_DIR="/opt/glassi-bot"
 readonly DATA_DIR="/var/lib/glassi-bot"
 readonly CONFIG_DIR="/etc/glassi-bot"
@@ -21,100 +21,56 @@ CURRENT_STEP=0
 t() {
   case "${LANGUAGE}:$1" in
     en:tagline) printf '%s' "Telegram Publishing Studio" ;;
-    fa:tagline) printf '%s' "استودیوی مدیریت و انتشار محتوای تلگرام" ;;
-    en:select_language|fa:select_language) printf '%s' "Choose your terminal language / زبان ترمینال را انتخاب کنید" ;;
+    en:select_language) printf '%s' "English-only installer" ;;
     en:welcome) printf '%s' "Welcome to the Glassi Bot deployment wizard." ;;
-    fa:welcome) printf '%s' "به راه‌انداز نصب Glassi Bot خوش آمدید." ;;
     en:scope) printf '%s' "Glassi Bot is installed separately. Existing web servers, ports 80/443, firewalls, and other databases are not changed." ;;
-    fa:scope) printf '%s' "Glassi Bot در مسیری مستقل نصب می‌شود و وب‌سرورها، پورت‌های ۸۰/۴۴۳، فایروال و دیتابیس برنامه‌های دیگر را تغییر نمی‌دهد." ;;
     en:root) printf '%s' "Run this installer as root or with sudo." ;;
-    fa:root) printf '%s' "این نصب‌کننده را با root یا sudo اجرا کنید." ;;
     en:terminal) printf '%s' "An interactive terminal is required. Download the script and run it directly in your terminal." ;;
-    fa:terminal) printf '%s' "اجرای نصب‌کننده به ترمینال تعاملی نیاز دارد؛ فایل را دانلود و مستقیماً در ترمینال اجرا کنید." ;;
     en:checking) printf '%s' "Checking operating system and system requirements..." ;;
-    fa:checking) printf '%s' "در حال بررسی سیستم‌عامل و پیش‌نیازها..." ;;
     en:unsupported) printf '%s' "Only Ubuntu and Debian are supported." ;;
-    fa:unsupported) printf '%s' "فعلاً فقط Ubuntu و Debian پشتیبانی می‌شوند." ;;
     en:systemd) printf '%s' "systemd is required for the managed service." ;;
-    fa:systemd) printf '%s' "برای نصب سرویس، وجود systemd الزامی است." ;;
     en:install_deps) printf '%s' "Installing Git and Python virtual-environment support..." ;;
-    fa:install_deps) printf '%s' "در حال نصب Git و پیش‌نیازهای محیط مجازی Python..." ;;
     en:python_old) printf '%s' "Python 3.11 or newer is required. Found: " ;;
-    fa:python_old) printf '%s' "Python نسخه 3.11 یا جدیدتر لازم است. نسخه فعلی: " ;;
     en:python_ok) printf '%s' "Python " ;;
-    fa:python_ok) printf '%s' "نسخه Python " ;;
     en:git_ok) printf '%s' "Git is ready." ;;
-    fa:git_ok) printf '%s' "Git آماده است." ;;
     en:repo_check) printf '%s' "Checking the existing installation and Git working tree..." ;;
-    fa:repo_check) printf '%s' "در حال بررسی نصب قبلی و وضعیت فایل‌های Git..." ;;
     en:repo_wrong) printf '%s' "The existing directory is not connected to the official Glassi Bot repository. Nothing was changed." ;;
-    fa:repo_wrong) printf '%s' "پوشه موجود به مخزن رسمی Glassi Bot متصل نیست؛ هیچ فایلی تغییر نکرد." ;;
     en:repo_dirty) printf '%s' "Local changes were found in /opt/glassi-bot. Back them up or commit them before updating." ;;
-    fa:repo_dirty) printf '%s' "در مسیر /opt/glassi-bot تغییرات محلی پیدا شد. پیش از به‌روزرسانی پشتیبان بگیرید یا commit کنید." ;;
     en:user) printf '%s' "Preparing the restricted service account..." ;;
-    fa:user) printf '%s' "در حال آماده‌سازی کاربر محدود سرویس..." ;;
     en:stop) printf '%s' "Stopping the running service for a safe update..." ;;
-    fa:stop) printf '%s' "برای به‌روزرسانی امن، سرویس در حال اجرا متوقف می‌شود..." ;;
     en:clone) printf '%s' "Downloading Glassi Bot..." ;;
-    fa:clone) printf '%s' "در حال دریافت Glassi Bot..." ;;
     en:update) printf '%s' "Updating Glassi Bot..." ;;
-    fa:update) printf '%s' "در حال به‌روزرسانی Glassi Bot..." ;;
     en:python_setup) printf '%s' "Creating the isolated Python environment and installing dependencies..." ;;
-    fa:python_setup) printf '%s' "در حال ساخت محیط مجزای Python و نصب کتابخانه‌ها..." ;;
     en:bot_setup) printf '%s' "BOT CONFIGURATION" ;;
-    fa:bot_setup) printf '%s' "تنظیمات ربات" ;;
     en:bot_setup_help) printf '%s' "Create a bot with @BotFather. Your token stays hidden while typing." ;;
-    fa:bot_setup_help) printf '%s' "از طریق @BotFather ربات بسازید. هنگام واردکردن توکن، متن آن نمایش داده نمی‌شود." ;;
     en:token_prompt) printf '%s' "Telegram bot token: " ;;
-    fa:token_prompt) printf '%s' "توکن ربات تلگرام: " ;;
     en:token_invalid) printf '%s' "The token format looks invalid. Please try again." ;;
-    fa:token_invalid) printf '%s' "قالب توکن معتبر نیست؛ دوباره تلاش کنید." ;;
     en:owner_prompt) printf '%s' "Owner Telegram numeric user ID (from @userinfobot): " ;;
-    fa:owner_prompt) printf '%s' "شناسه عددی تلگرام مالک (از @userinfobot): " ;;
     en:owner_invalid) printf '%s' "Enter a numeric Telegram user ID (5–15 digits)." ;;
-    fa:owner_invalid) printf '%s' "شناسه تلگرام باید عددی و بین ۵ تا ۱۵ رقم باشد." ;;
+    en:gemini_prompt) printf '%s' "Google Gemini API key (input hidden; leave blank to configure later): " ;;
+    en:gemini_saved) printf '%s' "Gemini key saved in the protected server configuration." ;;
+    en:gemini_skipped) printf '%s' "Gemini was left disabled. You can add its key to the protected environment file later." ;;
     en:secrets_keep) printf '%s' "Existing secrets found. The current token and encryption key will be preserved." ;;
-    fa:secrets_keep) printf '%s' "تنظیمات محرمانه قبلی پیدا شد؛ توکن و کلید رمزنگاری فعلی حفظ می‌شوند." ;;
     en:secrets_saved) printf '%s' "Protected configuration saved." ;;
-    fa:secrets_saved) printf '%s' "تنظیمات محرمانه با دسترسی محدود ذخیره شد." ;;
     en:config) printf '%s' "Validating the bot configuration..." ;;
-    fa:config) printf '%s' "در حال اعتبارسنجی تنظیمات ربات..." ;;
     en:backup) printf '%s' "Creating a consistent SQLite backup before database migrations..." ;;
-    fa:backup) printf '%s' "در حال تهیه نسخه پشتیبان یکپارچه از SQLite پیش از migration..." ;;
     en:backup_done) printf '%s' "Database backup created: " ;;
-    fa:backup_done) printf '%s' "نسخه پشتیبان دیتابیس ساخته شد: " ;;
     en:migrate) printf '%s' "Applying database migrations..." ;;
-    fa:migrate) printf '%s' "در حال اعمال migrationهای دیتابیس..." ;;
     en:service_setup) printf '%s' "Installing and starting the system service..." ;;
-    fa:service_setup) printf '%s' "در حال نصب و راه‌اندازی سرویس سیستم..." ;;
     en:service_ok) printf '%s' "Glassi Bot is running. Process ID: " ;;
-    fa:service_ok) printf '%s' "Glassi Bot در حال اجراست. شناسه فرایند: " ;;
     en:restart_warning) printf '%s' "The service restarted during startup. Review the logs to confirm stability." ;;
-    fa:restart_warning) printf '%s' "سرویس هنگام شروع مجدداً راه‌اندازی شده است؛ برای اطمینان از پایداری گزارش‌ها را بررسی کنید." ;;
     en:service_failed) printf '%s' "The service is not running correctly." ;;
-    fa:service_failed) printf '%s' "سرویس به‌درستی اجرا نشده است." ;;
     en:complete) printf '%s' "INSTALLATION COMPLETE" ;;
-    fa:complete) printf '%s' "نصب با موفقیت کامل شد" ;;
     en:complete_body) printf '%s' "Glassi Bot has been installed and enabled on this server." ;;
-    fa:complete_body) printf '%s' "Glassi Bot روی این سرور نصب و برای اجرای خودکار فعال شد." ;;
     en:next) printf '%s' "NEXT STEPS" ;;
-    fa:next) printf '%s' "مراحل بعدی" ;;
     en:open_bot) printf '%s' "1. Open your bot in Telegram and send /start." ;;
-    fa:open_bot) printf '%s' "۱. ربات خود را در تلگرام باز کنید و دستور /start را بفرستید." ;;
     en:choose_bot_language) printf '%s' "2. Choose Persian or English from the bot's Language menu." ;;
-    fa:choose_bot_language) printf '%s' "۲. از منوی زبان ربات، فارسی یا انگلیسی را انتخاب کنید." ;;
     en:status) printf '%s' "Status:  sudo systemctl status glassi-bot" ;;
-    fa:status) printf '%s' "وضعیت:  sudo systemctl status glassi-bot" ;;
     en:logs) printf '%s' "Logs:    sudo journalctl -u glassi-bot -f" ;;
-    fa:logs) printf '%s' "گزارش:   sudo journalctl -u glassi-bot -f" ;;
     en:stop_cmd) printf '%s' "Stop:    sudo systemctl stop glassi-bot" ;;
-    fa:stop_cmd) printf '%s' "توقف:    sudo systemctl stop glassi-bot" ;;
     en:failed) printf '%s' "Installation failed (exit code " ;;
-    fa:failed) printf '%s' "نصب ناموفق بود (کد خطا " ;;
     en:restore) printf '%s' "Attempting to restart the previously running service..." ;;
-    fa:restore) printf '%s' "در حال تلاش برای راه‌اندازی مجدد سرویس قبلی..." ;;
     en:logs_hint) printf '%s' "Logs: sudo journalctl -u glassi-bot -n 100 --no-pager" ;;
-    fa:logs_hint) printf '%s' "گزارش: sudo journalctl -u glassi-bot -n 100 --no-pager" ;;
     *) printf '%s' "$1" ;;
   esac
 }
@@ -122,14 +78,7 @@ t() {
 if [[ $EUID -ne 0 ]]; then printf '[ERROR] %s\n' "$(t root)" >&2; exit 1; fi
 if [[ ! -t 0 ]]; then printf '[ERROR] %s\n' "$(t terminal)" >&2; exit 1; fi
 
-printf '\n%s\n' "$(t select_language)"
-printf '  [1] English (default)\n  [2] فارسی\n'
-read -r -p "  Select [1/2]: " LANGUAGE_CHOICE
-case "${LANGUAGE_CHOICE:-1}" in
-  1|"") LANGUAGE="en" ;;
-  2) LANGUAGE="fa" ;;
-  *) printf 'Invalid selection. English will be used.\n'; LANGUAGE="en" ;;
-esac
+LANGUAGE="en"
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
   C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
@@ -291,6 +240,10 @@ if [[ ! -f "$ENV_FILE" ]]; then
     [[ "$OWNER_ID" =~ ^[0-9]{5,15}$ ]] && break
     warn "$(t owner_invalid)"
   done
+  read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\n'
+  if [[ -n "$GEMINI_API_KEY" && ( ${#GEMINI_API_KEY} -lt 20 || "$GEMINI_API_KEY" =~ [[:space:]] ) ]]; then
+    die "Gemini API key format looks invalid. Use the key from Google AI Studio."
+  fi
   FERNET_KEY="$(runuser -u "$SERVICE_USER" -- "$VENV_PYTHON" -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
   install -d -o root -g "$SERVICE_GROUP" -m 0750 "$CONFIG_DIR"
   OLD_UMASK="$(umask)"; umask 077
@@ -300,6 +253,7 @@ LOG_LEVEL=INFO
 TELEGRAM_BOT_TOKEN=$BOT_TOKEN
 OWNER_TELEGRAM_ID=$OWNER_ID
 FERNET_KEY=$FERNET_KEY
+GEMINI_API_KEY=$GEMINI_API_KEY
 DATABASE_URL=sqlite+aiosqlite:////var/lib/glassi-bot/glassi.db
 WEB_ENABLED=false
 WEB_HOST=127.0.0.1
@@ -312,11 +266,29 @@ EOF
   umask "$OLD_UMASK"
   chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
   unset BOT_TOKEN OWNER_ID FERNET_KEY
+  if [[ -n "$GEMINI_API_KEY" ]]; then
+    ok "$(t gemini_saved)"
+  else
+    warn "$(t gemini_skipped)"
+  fi
+  unset GEMINI_API_KEY
   ok "$(t secrets_saved)"
 else
   warn "$(t secrets_keep)"
   install -d -o root -g "$SERVICE_GROUP" -m 0750 "$CONFIG_DIR"
   chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
+  if ! grep -q '^GEMINI_API_KEY=.' "$ENV_FILE"; then
+    read -r -s -p "$(t gemini_prompt)" GEMINI_API_KEY; printf '\n'
+    if [[ -n "$GEMINI_API_KEY" && ( ${#GEMINI_API_KEY} -lt 20 || "$GEMINI_API_KEY" =~ [[:space:]] ) ]]; then
+      die "Gemini API key format looks invalid. Use the key from Google AI Studio."
+    fi
+    OLD_UMASK="$(umask)"; umask 077
+    printf '\nGEMINI_API_KEY=%s\n' "$GEMINI_API_KEY" >> "$ENV_FILE"
+    umask "$OLD_UMASK"
+    unset GEMINI_API_KEY
+    chown root:"$SERVICE_GROUP" "$ENV_FILE"; chmod 0640 "$ENV_FILE"
+    ok "$(t gemini_saved)"
+  fi
 fi
 
 step "$(t config)"
@@ -343,6 +315,7 @@ runuser -u "$SERVICE_USER" -- bash -c '
 
 step "$(t service_setup)"
 install -o root -g root -m 0644 "$INSTALL_DIR/deploy/systemd/glassi-bot.service" "$SERVICE_FILE"
+install -o root -g root -m 0755 "$INSTALL_DIR/scripts/glassi" /usr/local/bin/glassi
 systemctl daemon-reload
 systemctl enable --now glassi-bot.service
 sleep 5

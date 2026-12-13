@@ -134,7 +134,11 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     links_message.caption_entities = []
     await studio.receive_quick_links(links_message, state)
     assert len(state.data["quick_links"]) == 2
-    assert "رنگ" in links_message.responses[-1][0]
+    assert "اسم دکمه‌ها" in links_message.responses[-1][0]
+    labels_message = FakeMessage("ورود به سایت\nعضویت در کانال")
+    await studio.receive_quick_labels(labels_message, state)
+    assert state.data["quick_labels"] == ["ورود به سایت", "عضویت در کانال"]
+    assert "رنگ" in labels_message.responses[-1][0]
 
     color_callback = FakeCallback(f"studio:quick:color:success:{draft.id}")
     await studio.quick_buttons_color(color_callback, state)
@@ -151,6 +155,8 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     assert saved is not None
     assert len(saved.buttons) == 1
     assert len(saved.buttons[0]) == 2
+    assert saved.buttons[0][0].text == "ورود به سایت"
+    assert saved.buttons[0][1].text == "عضویت در کانال"
     assert saved.buttons[0][0].color.value == "green"
     assert state.data["quick_links"] == []
 
@@ -163,7 +169,9 @@ async def test_quick_link_button_wizard_colored_and_plain_modes(database):
     plain_message.entities = []
     plain_message.caption_entities = []
     await studio.receive_quick_links(plain_message, state)
-    assert "چند دکمه" in plain_message.responses[-1][0]
+    plain_labels = FakeMessage("بازدید سایت")
+    await studio.receive_quick_labels(plain_labels, state)
+    assert "چند دکمه" in plain_labels.responses[-1][0]
 
     plain_layout = FakeCallback(f"studio:quick:layout:1:{draft.id}")
     await studio.quick_buttons_layout(plain_layout, state)
@@ -583,3 +591,13 @@ async def test_message_editor_groups_content_and_advanced_options(database):
     assert f"studio:rename:{draft.id}" in options_callbacks
     assert f"studio:tpl_save:{draft.id}" in options_callbacks
     assert f"studio:archive:{draft.id}" in options_callbacks
+
+
+def test_schedule_delay_parser_supports_persian_units_and_limits():
+    assert studio._parse_schedule_delay("۲ روز ۳ ساعت ۲۰ دقیقه") == (2 * 86400 + 3 * 3600 + 20 * 60)
+    assert studio._parse_schedule_delay("۲ روز و ۳ ساعت") == 2 * 86400 + 3 * 3600
+    assert studio._parse_schedule_delay("۱ ماه") == 30 * 86400
+    assert studio._parse_schedule_delay("45 ثانیه") == 45
+    assert studio._parse_schedule_delay("فردا") is None
+    assert studio._parse_schedule_delay("۰ ثانیه") is None
+    assert studio._parse_schedule_delay("۱۳ ماه") is None
