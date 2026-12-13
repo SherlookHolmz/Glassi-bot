@@ -42,13 +42,15 @@ make_backup() {
     was_active=1
     systemctl stop "$SERVICE"
   fi
+  local rc=0
   tar -czf "$dest" \
     --exclude='./.git' --exclude='./.venv' \
     -C "$INSTALL_DIR" . \
     -C / "$ENV_FILE" \
-    -C / "$DATA_DIR"
-  chmod 0600 "$dest"
-  if (( was_active )); then systemctl start "$SERVICE"; fi
+    -C / "$DATA_DIR" || rc=$?
+  chmod 0600 "$dest" 2>/dev/null || true
+  if (( was_active )); then systemctl start "$SERVICE" || rc=$?; fi
+  (( rc == 0 )) || { fail "تهیه بکاپ ناموفق بود."; return "$rc"; }
   printf '\nنسخه پشتیبان ساخته شد: %s\n' "$dest"
 }
 
