@@ -35,14 +35,14 @@ class FakeClient:
 
 
 @pytest.mark.asyncio
-async def test_gemini_text_uses_interactions_api_and_keeps_key_out_of_payload(monkeypatch):
+async def test_gemini_text_passes_general_user_request_without_role_prompt(monkeypatch):
     client = FakeClient(
         {
             "status": "completed",
             "steps": [
                 {
                     "type": "model_output",
-                    "content": [{"type": "text", "text": "سلام، این متن آماده است."}],
+                    "content": [{"type": "text", "text": "پاسخ عمومی آماده است."}],
                 }
             ],
         }
@@ -51,15 +51,41 @@ async def test_gemini_text_uses_interactions_api_and_keeps_key_out_of_payload(mo
     service = GeminiService(
         Settings(_env_file=None, gemini_api_key="test-gemini-key-123456789012345")
     )
+    question = "چرا آسمان آبی است؟"
 
-    result = await service.generate_text("یک پیام خوشامدگویی بنویس")
+    result = await service.generate_text(question)
 
-    assert result == "سلام، این متن آماده است."
+    assert result == "پاسخ عمومی آماده است."
     assert client.request["url"] == GeminiService.API_URL
     assert client.request["headers"]["x-goog-api-key"] == "test-gemini-key-123456789012345"
     assert client.request["json"]["model"] == "gemini-3.8-flash"
+    assert client.request["json"]["input"] == question
     assert client.request["json"]["store"] is False
     assert "test-gemini-key" not in str(client.request["json"])
+
+
+@pytest.mark.asyncio
+async def test_gemini_text_has_no_application_specific_prompt_length_cap(monkeypatch):
+    client = FakeClient(
+        {
+            "status": "completed",
+            "steps": [
+                {
+                    "type": "model_output",
+                    "content": [{"type": "text", "text": "دریافت شد."}],
+                }
+            ],
+        }
+    )
+    monkeypatch.setattr("app.services.gemini.httpx.AsyncClient", lambda **_kwargs: client)
+    service = GeminiService(
+        Settings(_env_file=None, gemini_api_key="test-gemini-key-123456789012345")
+    )
+    long_prompt = "سؤال طولانی " * 1500
+
+    await service.generate_text(long_prompt)
+
+    assert client.request["json"]["input"] == long_prompt.strip()
 
 
 @pytest.mark.asyncio
