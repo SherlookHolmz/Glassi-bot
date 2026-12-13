@@ -372,6 +372,7 @@ runuser -u "$SERVICE_USER" -- bash -c '
 
 step "$(t service_setup)"
 install -o root -g root -m 0644 "$INSTALL_DIR/deploy/systemd/glassi-bot.service" "$SERVICE_FILE"
+install -o root -g root -m 0755 "$INSTALL_DIR/scripts/glassi" /usr/local/bin/glassi
 systemctl daemon-reload
 systemctl enable --now glassi-bot.service
 sleep 5
