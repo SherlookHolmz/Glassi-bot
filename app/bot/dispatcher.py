@@ -49,7 +49,8 @@ def build_dispatcher(
 
     dispatcher.include_routers(
         raffles.router,
-        start.router,\n        ai_assistant.router,
+        start.router,
+        ai_assistant.router,
         admins.router,
         studio.router,
         destinations.router,
