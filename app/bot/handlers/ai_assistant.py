@@ -37,9 +37,7 @@ async def ai_assistant_command(
 ) -> None:
     prompt = (command.args or "").strip()
     if not prompt:
-        await message.answer(
-            "سؤالت را بعد از دستور /ai بنویس.\nمثال: /ai چرا آسمان آبی است؟"
-        )
+        await message.answer("سؤالت را بعد از دستور /ai بنویس.\\nمثال: /ai چرا آسمان آبی است؟")
         return
     if not gemini_service.is_configured:
         await message.answer(
