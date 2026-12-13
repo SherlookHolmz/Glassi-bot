@@ -45,6 +45,7 @@ def help_text(actor: UserIdentity) -> str:
         "<b>دستورات سریع</b>\n"
         "/start — منوی اصلی\n"
         "/studio — ساخت و مدیریت پیام\n"
+        "/ai — پرسش عمومی از Gemini (مثال: /ai چرا آسمان آبی است؟)\n"
         "/destinations — مدیریت مقصدها\n"
         "/add_destination — افزودن مقصد\n"
         "/cancel — لغو مرحله فعلی"
